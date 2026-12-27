@@ -2,7 +2,10 @@
 
 #  八点艺术时钟 · BaDianChronoArt
 
+![Awesome](https://cdn.rawgit.com/sindresorhus/awesome/d7305f38d29fed78fa85652e3a63e154dd8e8829/media/badge.svg) 
+
 **一块住在桌面里的学习艺术钟 —— 部署、作业、考试、午睡、重要日，一屏掌控**
+
 
 ![版本](https://img.shields.io/badge/版本-v2.5.x-2C9678?style=flat-square)
 ![平台](https://img.shields.io/badge/平台-Windows-2F6FED?style=flat-square)
