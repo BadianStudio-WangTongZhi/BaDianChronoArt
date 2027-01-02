@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent; /* 无窗口感：只看到图片本身 */
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+</style>
+</head>
+<body>
+  <img id="sp" alt="">
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var img = q.get('img');
+      if (img) {
+        /* file:// URL：Electron 在 loadFile query 里已经处理好路径 */
+        document.getElementById('sp').src = img;
+      } else {
+        document.body.innerHTML = ''; /* 没图就保持透明，不显示任何东西 */
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1601 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>八点向导</title>
+<link rel="icon" href="img/favicon.png">
+<style>
+  /* 字体：与主界面同一套 Quicksand（圆体），中文回落雅黑 */
+  @font-face {
+    font-family: 'Quicksand';
+    src: url('fon/round/Quicksand-Light.ttf') format('truetype');
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    src: url('fon/round/Quicksand-Bold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  /* 浅色渐变（暖白 → 浅灰绿）+ 极淡径向高光；变量沿用原来的向导主题 */
+  :root {
+    --hm-accent: #2c9678;
+    --hm-accent-soft: rgba(44, 150, 120, 0.14);
+    --hm-surface: rgba(255, 255, 255, 0.55);
+    --hm-surface-strong: rgba(255, 255, 255, 0.72);
+    --hm-border: rgba(255, 255, 255, 0.65);
+    --hm-divider: rgba(0, 0, 0, 0.08);
+    --hm-text: #1a1a1a;
+    --hm-muted: rgba(0, 0, 0, 0.5);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: auto; /* 窗口压到 760×580 时整页可滚，不裁内容 */
+    font-family: 'Quicksand', "Microsoft YaHei", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(120% 88% at 50% 16%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 62%),
+      linear-gradient(180deg, #fbfaf7 0%, #f4f6f2 46%, #e9efea 100%);
+    background-attachment: fixed;
+    color: var(--hm-text);
+    user-select: none;
+  }
+
+  /* 内容列（第 1、3 页）：左对齐、大字、留白拉满 */
+  .wz-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: min(880px, 90vw);
+    text-align: left;
+  }
+  .wz-hi {
+    margin: 0;
+    font-size: 14px;
+    letter-spacing: 0.36em;
+    color: var(--hm-muted);
+    opacity: 0;
+  }
+  /* 第 1 页改成整句话，收紧字距才不会散开 */
+  .wz-hi-say {
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    line-height: 1.7;
+  }
+  .wz-title {
+    margin: 20px 0 0;
+    font-size: clamp(42px, 6.2vw, 76px);
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: 0.005em;
+    color: var(--hm-text);
+    opacity: 0;
+  }
+  .wz-ver {
+    margin: 24px 0 0;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--hm-muted);
+    opacity: 0;
+  }
+
+  /* 按钮区：默认横向居中（第 2 页），第 1、3 页跟随左对齐的内容列 */
+  .wz-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: clamp(36px, 10vh, 104px);
+    opacity: 0;
+  }
+  #wzPage1 .wz-actions,
+  #wzPage3 .wz-actions,
+  #wzPage4 .wz-actions {
+    justify-content: flex-start;
+    width: min(880px, 90vw);
+    margin-top: clamp(44px, 8vh, 84px);
+  }
+  .wz-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 52px;
+    font-family: inherit;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-btn:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 3px; }
+  /* 按钮内图标：跟随文字颜色（currentColor），深色模式自动适配 */
+  .wz-ico {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* 按钮显隐用 hidden 属性控制，需压过按钮自带的 display 样式 */
+  .wz-btn[hidden] { display: none; }
+  .wz-round[hidden], .wz-next[hidden] { display: none; }
+  /* 次要：透明底 + 描边（底色是浅色实底，这里用同明度的浅灰描边） */
+  .wz-ghost {
+    padding: 0 30px;
+    background: transparent;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    color: var(--hm-text);
+  }
+  .wz-ghost:hover { background: var(--hm-accent-soft); border-color: rgba(44, 150, 120, 0.34); }
+  /* 强调：品牌绿实底 + 白字 */
+  .wz-primary {
+    padding: 0 34px;
+    background: var(--hm-accent);
+    border: 1px solid var(--hm-accent);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 10px 24px rgba(44, 150, 120, 0.26);
+  }
+  .wz-primary:hover { background: #278a6d; border-color: #278a6d; box-shadow: 0 12px 28px rgba(44, 150, 120, 0.32); }
+  .wz-btn:active { transform: translateY(1px); }
+  /* 入场：从下方 18px + 透明缓入到位；干净不回弹 */
+  @keyframes wzRise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 进度提示：1 / 3、2 / 3（顶部居中，克制不抢戏） */
+  .wz-step {
+    position: absolute;
+    top: clamp(16px, 3.4vh, 30px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    color: var(--hm-muted);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    opacity: 0;
+  }
+
+  /* 第 3 页：帮助提示（跟随左对齐、字号更大、行距更松） */
+  .wz-title-sm { font-size: clamp(34px, 4.4vw, 56px); }
+  .wz-hint-txt {
+    max-width: 40em;
+    margin: 26px 0 0;
+    font-size: 15.5px;
+    line-height: 2;
+    color: var(--hm-muted);
+    text-align: left;
+    opacity: 0;
+  }
+  .wz-hint-txt strong { color: var(--hm-text); font-weight: 600; }
+
+  /* 分页：第 1 页欢迎 / 第 2 页用户协议 / 第 3 页帮助提示 */
+  .wz-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 100%;
+    min-height: 100%; /* 普通窗口：内容少时也撑满一屏，内容多时自然长高 */
+    padding: clamp(20px, 4vh, 46px) clamp(20px, 5vw, 60px);
+    box-sizing: border-box;
+  }
+  .wz-page[hidden] { display: none; }
+
+  /* 第 2 页：协议卡片（标题条 + 可滚动正文）
+     尺寸随窗口自适应：宽度最多 920px，高度吃掉除「勾选行 + 按钮」之外的全部空间 */
+  .wz-doc {
+    display: flex;
+    flex-direction: column;
+    width: min(1040px, 94vw);
+    min-height: 240px;
+    max-height: min(760px, calc(100vh - 200px));
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 22px;
+    box-shadow: 0 18px 48px rgba(31, 64, 52, 0.1);
+    overflow: hidden;
+    opacity: 0;
+  }
+  /* 第 2 页上下留白收紧一点，把空间让给协议正文 */
+  #wzPage2 {
+    padding-top: clamp(8px, 1.4vh, 16px);
+    padding-bottom: clamp(8px, 1.4vh, 18px);
+  }
+  .wz-doc-hd {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 15px 24px 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--hm-text);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  }
+  .wz-doc-sub {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--hm-muted);
+    letter-spacing: 0.04em;
+  }
+  .wz-doc-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 24px 22px;
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: var(--hm-text);
+    user-select: text;
+  }
+  .wz-doc-body h3.ag-h1 { margin: 0 0 10px; font-size: 15px; text-align: center; }
+  .wz-doc-body h4.ag-h2 { margin: 16px 0 6px; font-size: 13.5px; color: var(--hm-accent); }
+  .wz-doc-body p { margin: 7px 0; }
+  .wz-doc-body ul { margin: 7px 0 7px 1.4em; padding: 0; }
+  .wz-doc-body li { margin: 3px 0; }
+  .wz-doc-body code {
+    padding: 0 3px;
+    font-size: 0.92em;
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 4px;
+  }
+  .wz-doc-body::-webkit-scrollbar { width: 8px; }
+  .wz-doc-body::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.16); border-radius: 4px; }
+
+  /* 第 3 页：个性化设置（与协议卡同宽同高，里面是几行开关） */
+  .wz-prefs {
+    display: flex;
+    flex-direction: column;
+    width: min(1040px, 94vw);
+    height: min(760px, calc(100vh - 200px));
+    min-height: 240px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 22px;
+    box-shadow: 0 18px 48px rgba(31, 64, 52, 0.1);
+    overflow: hidden;
+    opacity: 0;
+  }
+  .wz-prefs-hd {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 15px 24px 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--hm-text);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  }
+  .wz-prefs-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center; /* 设置项少，在容器里上下居中，不顶着上沿 */
+    gap: 10px;
+    padding: 16px 20px 20px;
+    overflow-y: auto;
+  }
+  /* 与协议页一样收紧上下留白，把高度让给卡片 */
+  #wzPagePrefs {
+    padding-top: clamp(8px, 1.4vh, 16px);
+    padding-bottom: clamp(8px, 1.4vh, 18px);
+  }
+  .wz-pref-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    background: rgba(255, 255, 255, 0.66);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 16px;
+  }
+  .wz-pref-ico {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: var(--hm-accent-soft);
+    color: var(--hm-accent);
+  }
+  .wz-pref-ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .wz-pref-main { flex: 1; min-width: 0; }
+  .wz-pref-name { font-size: 14.5px; font-weight: 600; color: var(--hm-text); }
+  .wz-pref-desc { margin-top: 4px; font-size: 12.5px; line-height: 1.7; color: var(--hm-muted); }
+  .wz-pref-hint { margin: 4px 2px 0; font-size: 12.5px; line-height: 1.7; color: var(--hm-muted); }
+  /* 开关：灰轨 → 品牌绿，旋钮右移 */
+  .wz-sw {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.22);
+    box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.34);
+    cursor: pointer;
+    transition: background-color 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-sw::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #7d8386;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+    transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.24s;
+  }
+  .wz-sw.on { background: var(--hm-accent); box-shadow: inset 0 0 0 1.5px var(--hm-accent); }
+  .wz-sw.on::after { background: #fff; transform: translateX(20px); }
+
+  /* 勾选行：自绘方块 + 打勾，勾上变品牌绿 */
+  .wz-agree {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--hm-text);
+    cursor: pointer;
+    user-select: none;
+    opacity: 0;
+  }
+  .wz-agree input { position: absolute; width: 0; height: 0; opacity: 0; }
+  .wz-agree-box {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    background: #fff;
+    border: 1.5px solid rgba(0, 0, 0, 0.22);
+    border-radius: 7px;
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-agree-box::after {
+    content: '';
+    width: 10px;
+    height: 5px;
+    border-left: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+    opacity: 0;
+    transform: rotate(-45deg) scale(0.6);
+    transition: opacity 0.2s, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-agree input:checked + .wz-agree-box { background: var(--hm-accent); border-color: var(--hm-accent); }
+  .wz-agree input:checked + .wz-agree-box::after { opacity: 1; transform: rotate(-45deg) scale(1); }
+  .wz-agree input:focus-visible + .wz-agree-box { outline: 2px solid rgba(44, 150, 120, 0.45); outline-offset: 2px; }
+
+  /* 第 2 页底部按钮：贴着协议卡，不放大间距 */
+  .wz-actions-flat { margin-top: 12px; justify-content: flex-end; }
+  /* 上一步：纯图标圆形；下一步：「文字 + 右箭头」的绿色胶囊 */
+  .wz-nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+  .wz-round {
+    width: 56px;
+    height: 56px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    /* 与「打开八点说明书」同款外观：透明底 + 浅灰细描边 */
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    background: transparent;
+    color: var(--hm-text);
+    cursor: pointer;
+    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-round:hover { background: var(--hm-accent-soft); border-color: rgba(44, 150, 120, 0.34); transform: translateY(-1px); }
+  .wz-round:active { transform: translateY(0); }
+  .wz-round:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 3px; }
+  .wz-round .wz-ico { width: 21px; height: 21px; stroke-width: 1.9; }
+
+  /* 下一步 / 完成：文字在左、箭头在右的胶囊按钮 */
+  .wz-next {
+    height: 56px;
+    padding: 0 20px 0 26px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 999px;
+    border: 1px solid var(--hm-accent);
+    background: var(--hm-accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(44, 150, 120, 0.26);
+    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-next:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(44, 150, 120, 0.32); }
+  .wz-next:active { transform: translateY(0); }
+  .wz-next:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 3px; }
+  .wz-next .wz-ico { width: 19px; height: 19px; stroke-width: 1.9; }
+  /* 图标在前、文字在后（最后一页的「完成」） */
+  .wz-next-lead { padding: 0 26px 0 22px; }
+  /* 未勾选协议：绿色变灰，仍可点（点击不前进，只强调勾选行） */
+  .wz-next.is-locked,
+  .wz-next.is-locked:hover {
+    background: #cfd6d2;
+    border-color: #cfd6d2;
+    color: #fff;
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* 未勾选就点下一步：勾选行轻微左右抖一下，方块描边变红、文字加重 */
+  @keyframes wzShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(2px); }
+  }
+  .wz-agree.nudge { animation: wzShake 0.42s cubic-bezier(0.4, 0, 0.2, 1); }
+  .wz-agree.nudge .wz-agree-box {
+    border-color: #cf4f3a;
+    box-shadow: 0 0 0 4px rgba(207, 79, 58, 0.16);
+  }
+  .wz-agree.nudge .wz-agree-txt { color: #c0442f; font-weight: 600; }
+  /* 提示文字：占位常驻，只切换透明度，不引起布局跳动 */
+  .wz-agree-tip {
+    min-height: 18px;
+    margin: 6px 0 0 30px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #c0442f;
+    opacity: 0;
+    transform: translateY(-3px);
+    transition: opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-agree-tip.show { opacity: 1; transform: none; }
+
+  /* ---------- 统一入场动画：一律走同一套 wzRise 缓入 ----------
+     1) 只在 body.ready（窗口真正显示）后生效，避免动画在窗口出现前白跑；
+     2) 只作用于当前页（.enter），showPage() 每次切页都会重加 .enter，所以来回切换也会重放；
+     3) 页内元素按顺序 0.06s / 0.24s / 0.42s / 0.60s 错峰，层次一致。 */
+  body.ready .wz-page.enter .wz-hi,
+  body.ready .wz-page.enter .wz-title,
+  body.ready .wz-page.enter .wz-ver,
+  body.ready .wz-page.enter .wz-hint-txt,
+  body.ready .wz-page.enter .wz-doc,
+  body.ready .wz-page.enter .wz-prefs,
+  body.ready .wz-page.enter .wz-agree,
+  body.ready .wz-page.enter .wz-actions {
+    animation: wzRise 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  body.ready .wz-page.enter .wz-hi,
+  body.ready .wz-page.enter .wz-doc,
+  body.ready .wz-page.enter .wz-prefs { animation-delay: 0.06s; }
+  body.ready .wz-page.enter .wz-title,
+  body.ready .wz-page.enter .wz-agree { animation-delay: 0.24s; }
+  body.ready .wz-page.enter .wz-ver,
+  body.ready .wz-page.enter .wz-hint-txt { animation-delay: 0.42s; }
+  body.ready .wz-page.enter .wz-actions { animation-delay: 0.6s; }
+  /* 退场：整页元素一起向上滑出并淡出（不排队，节奏更快） */
+  @keyframes wzLeaveUp {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-20px); }
+  }
+  body.ready .wz-page.leave .wz-hi,
+  body.ready .wz-page.leave .wz-title,
+  body.ready .wz-page.leave .wz-ver,
+  body.ready .wz-page.leave .wz-hint-txt,
+  body.ready .wz-page.leave .wz-doc,
+  body.ready .wz-page.leave .wz-prefs,
+  body.ready .wz-page.leave .wz-agree,
+  body.ready .wz-page.leave .wz-actions {
+    animation: wzLeaveUp 0.24s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  /* 顶部进度：整个引导只淡入一次 */
+  body.ready .wz-step { animation: wzRise 0.45s cubic-bezier(0.4, 0, 0.2, 1) 0.02s both; }
+
+  /* 看门狗兜底：入场动画被节流/未播放时，2.2s 后由 JS 加 .wz-static 强制落到终态，绝不白屏
+     （分页动画的选择器权重更高，所以这里把 .wz-page.enter 变体也一并列出） */
+  body.wz-static .wz-page.enter .wz-doc,
+  body.wz-static .wz-page.enter .wz-agree,
+  body.wz-static .wz-page.enter .wz-actions-flat,
+  body.wz-static .wz-page.enter .wz-actions,
+  body.wz-static .wz-page.enter .wz-hi,
+  body.wz-static .wz-page.enter .wz-title,
+  body.wz-static .wz-page.enter .wz-ver,
+  body.wz-static .wz-page.enter .wz-hint-txt,
+  body.wz-static .wz-step,
+  body.wz-static .wz-hi,
+  body.wz-static .wz-title,
+  body.wz-static .wz-ver,
+  body.wz-static .wz-actions,
+  body.wz-static .wz-doc,
+  body.wz-static .wz-prefs,
+  body.wz-static .wz-agree,
+  body.wz-static .wz-actions-flat,
+  body.wz-static .wz-hint-txt {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---------- 关闭确认弹窗（拦截关闭时出现） ---------- */
+  .wz-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 240;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(24, 28, 30, 0.38);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    animation: wzFade 0.24s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  .wz-modal[hidden] { display: none; }
+  .wz-modal-card {
+    width: min(440px, 88vw);
+    padding: 26px 28px 22px;
+    border-radius: 18px;
+    background: #fff;
+    border: 1px solid rgba(20, 30, 26, 0.06);
+    box-shadow: 0 26px 64px rgba(14, 22, 19, 0.24);
+    animation: wzPop 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  .wz-modal-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--hm-text);
+  }
+  .wz-modal-desc {
+    margin: 10px 0 0;
+    font-size: 13.5px;
+    line-height: 1.85;
+    color: var(--hm-muted);
+  }
+  .wz-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .wz-btn-sm { height: 42px; padding: 0 18px; font-size: 14px; }
+  @keyframes wzFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes wzPop {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- 无障碍模式：左下角常驻开关（读屏用户可自己找到并打开） ---------- */
+  .wz-a11y {
+    position: fixed;
+    left: clamp(14px, 2.2vw, 24px);
+    bottom: clamp(14px, 2.2vw, 24px);
+    z-index: 30;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--hm-muted);
+    opacity: 0.45;
+    cursor: pointer;
+    transition: color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+      background-color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .wz-a11y svg {
+    width: 19px;
+    height: 19px;
+    display: block;
+    fill: currentColor;
+  }
+  .wz-a11y:hover { opacity: 0.9; color: var(--hm-text); }
+  /* 开启态：从小圆点变成胶囊，小人在前、后面写「无障碍模式」 */
+  .wz-a11y.on {
+    width: auto;
+    height: 36px;
+    padding: 0 16px 0 12px;
+    gap: 8px;
+    border-radius: 999px;
+    color: var(--hm-accent);
+    background: var(--hm-accent-soft);
+    opacity: 1;
+  }
+  .wz-a11y-txt {
+    display: none;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .wz-a11y.on .wz-a11y-txt { display: inline; }
+  .wz-a11y.on svg { width: 17px; height: 17px; }
+  .wz-a11y:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 3px; opacity: 1; }
+  /* 开启后：所有可交互元素都给出明显的焦点框，键盘/读屏定位一目了然 */
+  html.wz-a11y-on :focus-visible {
+    outline: 3px solid var(--hm-accent);
+    outline-offset: 3px;
+  }
+  html.wz-a11y-on .wz-doc-body:focus-visible { outline-offset: -3px; }
+  /* 读屏专用文本（视觉上不可见，读屏软件能读到） */
+  .wz-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* ---------- 深色模式：跟随系统（prefers-color-scheme） ---------- */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --hm-accent: #34b389;
+      --hm-accent-soft: rgba(52, 179, 137, 0.18);
+      --hm-surface: rgba(255, 255, 255, 0.06);
+      --hm-surface-strong: rgba(255, 255, 255, 0.09);
+      --hm-border: rgba(255, 255, 255, 0.1);
+      --hm-divider: rgba(255, 255, 255, 0.1);
+      --hm-text: #eef2f0;
+      --hm-muted: rgba(255, 255, 255, 0.58);
+    }
+    body {
+      background:
+        radial-gradient(120% 88% at 50% 12%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 62%),
+        linear-gradient(180deg, #14181a 0%, #171c1e 48%, #101415 100%);
+    }
+    .wz-ghost {
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--hm-text);
+    }
+    .wz-ghost:hover { border-color: rgba(52, 179, 137, 0.42); }
+    .wz-round { border-color: rgba(255, 255, 255, 0.18); background: transparent; }
+    .wz-a11y {
+      color: var(--hm-muted);
+    }
+    .wz-a11y:hover { color: var(--hm-text); }
+    .wz-a11y.on { color: var(--hm-accent); background: var(--hm-accent-soft); }
+    .wz-primary {
+      color: #08120e;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+    }
+    .wz-primary:hover { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.46); }
+    /* 绿色胶囊（下一步 / 完成）同样用深色字：暗底上对比更强 */
+    .wz-next { color: #08120e; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
+    .wz-next:hover { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.46); }
+    .wz-next.is-locked,
+    .wz-next.is-locked:hover {
+      background: #333b3d;
+      border-color: #333b3d;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .wz-doc {
+      background: rgba(24, 29, 31, 0.86);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+    }
+    .wz-doc-hd { border-bottom-color: rgba(255, 255, 255, 0.08); }
+    .wz-doc-body code { background: rgba(255, 255, 255, 0.08); }
+    .wz-doc-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); }
+    .wz-prefs {
+      background: rgba(24, 29, 31, 0.86);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+    }
+    .wz-prefs-hd { border-bottom-color: rgba(255, 255, 255, 0.08); }
+    .wz-pref-row {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.07);
+    }
+    .wz-sw {
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+    }
+    .wz-sw::after { background: #cfd4d6; }
+    .wz-agree-box {
+      background: #20272a;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .wz-agree.nudge .wz-agree-box {
+      border-color: #ff8068;
+      box-shadow: 0 0 0 4px rgba(255, 128, 104, 0.18);
+    }
+    .wz-agree.nudge .wz-agree-txt { color: #ff9b83; }
+    .wz-agree-tip { color: #ff9b83; }
+    .wz-modal { background: rgba(0, 0, 0, 0.55); }
+    .wz-modal-card {
+      background: #1c2224;
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.6);
+    }
+  }
+
+  /* ---------- 无障碍视觉项（总开关一开就全开）：高对比 / 关动画 / 大指针 / 十字光标 / 加粗 ---------- */
+  /* 高对比：纯白底 + 纯黑字 + 加重描边，去掉渐变与投影；深色模式也压回白底 */
+  html.hc {
+    --hm-accent: #14664e;
+    --hm-accent-soft: rgba(20, 102, 78, 0.14);
+    --hm-surface: #ffffff;
+    --hm-surface-strong: #ffffff;
+    --hm-border: rgba(0, 0, 0, 0.5);
+    --hm-divider: rgba(0, 0, 0, 0.28);
+    --hm-text: #000000;
+    --hm-muted: rgba(0, 0, 0, 0.85);
+  }
+  html.hc body {
+    background: #ffffff !important;
+    color: #000 !important;
+  }
+  html.hc .wz-title,
+  html.hc .wz-hi,
+  html.hc .wz-hint-txt,
+  html.hc .wz-hi-say,
+  html.hc .wz-doc-hd,
+  html.hc .wz-doc-body,
+  html.hc .wz-doc-sub,
+  html.hc .wz-pref-name,
+  html.hc .wz-pref-desc,
+  html.hc .wz-pref-hint,
+  html.hc .wz-prefs-hd,
+  html.hc .wz-step,
+  html.hc .wz-agree,
+  html.hc .wz-agree-tip,
+  html.hc .wz-next-lead {
+    color: #000 !important;
+  }
+  html.hc .wz-btn,
+  html.hc .wz-ghost,
+  html.hc .wz-round,
+  html.hc .wz-pref-row,
+  html.hc .wz-agree-box {
+    background: #fff !important;
+    border: 1.5px solid rgba(0, 0, 0, 0.55) !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+  html.hc .wz-primary,
+  html.hc .wz-next {
+    background: #fff !important;
+    border: 2.5px solid #14664e !important;
+    color: #14664e !important;
+    box-shadow: none !important;
+  }
+  html.hc .wz-primary:hover,
+  html.hc .wz-next:hover {
+    background: #eff7f3 !important;
+    box-shadow: none !important;
+  }
+  html.hc .wz-next.is-locked,
+  html.hc .wz-next.is-locked:hover {
+    background: #fff !important;
+    border-color: #6b6b6b !important;
+    color: #4a4a4a !important;
+  }
+  html.hc .wz-doc,
+  html.hc .wz-modal-card {
+    background: #fff !important;
+    border: 2px solid #111 !important;
+    box-shadow: none !important;
+  }
+  /* 个性化那块深色面板（深色模式下会变黑）在高对比里一并压成白底黑框 */
+  html.hc .wz-prefs {
+    background: #ffffff !important;
+    border: 2px solid #111 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html.hc .wz-prefs-body,
+  html.hc .wz-prefs-hd { background: transparent !important; }
+  html.hc .wz-pref-ico {
+    background: #14664e !important;
+    color: #fff !important;
+  }
+  html.hc .wz-pref-ico img,
+  html.hc .wz-pref-ico svg { filter: brightness(0) invert(1) !important; }
+  html.hc .wz-doc-body { background: #fff !important; }
+  html.hc .wz-a11y { color: #000 !important; opacity: 1 !important; }
+  /* 高对比下：绿底按钮一律翻成「白底 + 粗绿框 + 绿字」，胶囊也照此处理 */
+  html.hc .wz-a11y.on {
+    color: #14664e !important;
+    background: #fff !important;
+    border: 2.5px solid #14664e !important;
+  }
+  /* 开关：关 = 白底黑框灰钮，开 = 墨绿底白钮，一眼能看出状态 */
+  html.hc .wz-sw {
+    background: #fff !important;
+    box-shadow: inset 0 0 0 2px #111 !important;
+  }
+  html.hc .wz-sw::after {
+    background: #111 !important;
+    box-shadow: none !important;
+  }
+  html.hc .wz-sw.on {
+    background: #14664e !important;
+    box-shadow: inset 0 0 0 2px #14664e !important;
+  }
+  html.hc .wz-sw.on::after {
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  /* 字号：缩放在整页层面再放大一档，正文/说明/按钮的字号也同步提一档 */
+  html.hc .wz-pref-name { font-size: 17px !important; }
+  html.hc .wz-pref-desc,
+  html.hc .wz-pref-hint { font-size: 14.5px !important; line-height: 1.6 !important; }
+  html.hc .wz-hint-txt,
+  html.hc .wz-agree,
+  html.hc .wz-next-lead { font-size: 15.5px !important; }
+  html.hc .wz-doc-body { font-size: 15.5px !important; line-height: 1.95 !important; }
+  html.hc .wz-btn,
+  html.hc .wz-next { font-size: 17px !important; }
+  html.hc .wz-title { font-size: clamp(26px, 3.4vw, 40px) !important; }
+  /* 关动画 */
+  html.nomo *,
+  html.nomo *::before,
+  html.nomo *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  /* 大指针 */
+  html.bigcur,
+  html.bigcur body,
+  html.bigcur * {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 32 32'%3E%3Cpath d='M7 3.2 7 26.4 13.1 20.6 16.6 29 21.1 27.1 17.7 18.9 26 18.6Z' fill='%23000' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 6 3, auto !important;
+  }
+  /* 十字光标 */
+  .wz-cross {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    z-index: 2147483000;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform;
+  }
+  .wz-cross svg { width: 100%; height: 100%; display: block; }
+  html.crossimg .wz-cross { opacity: 1; }
+  /* 加粗 */
+  html.bold .wz-title,
+  html.bold .wz-hi,
+  html.bold .wz-btn,
+  html.bold .wz-doc-body,
+  html.bold .wz-pref-name,
+  html.bold .wz-next-lead,
+  html.bold .wz-hint-txt {
+    font-weight: 700 !important;
+    -webkit-text-stroke: 0.3px currentColor;
+  }
+</style>
+</head>
+<body>
+  <!-- 左下角无障碍模式开关：为读屏软件（讲述人 / NVDA 等）补齐朗读，不改变任何功能逻辑 -->
+  <button class="wz-a11y" id="wzA11y" type="button" aria-pressed="false" aria-label="无障碍模式" title="无障碍模式">
+    <!-- 图标与官网首页无障碍按钮同一枚（填充版小人） -->
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="4.7" r="1.85"/><path d="M20.35 8.05c.4 1-.08 2.13-1.08 2.53l-3.62 1.35v3.1l2.03 5.32c.38 1.01-.12 2.14-1.13 2.53-1.01.38-2.14-.12-2.53-1.13l-1.86-4.87h-.32l-1.86 4.87c-.38 1.01-1.51 1.51-2.53 1.13-1.01-.38-1.51-1.52-1.13-2.53l2.03-5.32v-3.1L3.73 10.6c-1-.4-1.48-1.53-1.08-2.53.4-1 1.53-1.48 2.53-1.08L8.9 8.34h6.2l3.72-1.35c1-.4 2.13.08 2.53 1.06Z"/></svg>
+    <span class="wz-a11y-txt">无障碍模式</span>
+  </button>
+  <!-- 读屏播报区：切页 / 开关状态变化时把提示念出来 -->
+  <div class="wz-sr" id="wzSr" role="status" aria-live="polite"></div>
+  <!-- 进度提示：1 / 3（老用户 2 页、本机首次/重新加载引导 3 页） -->
+  <div class="wz-step" id="wzStep"></div>
+  <!-- 第 1 页：欢迎 -->
+  <div class="wz-page" id="wzPage1">
+    <div class="wz-stage">
+      <p class="wz-hi wz-hi-say">你好，让我们来认识一位新朋友。</p>
+      <h1 class="wz-title" tabindex="-1">八点艺术时钟</h1>
+      <p class="wz-ver" id="wzVer"></p>
+    </div>
+    <div class="wz-actions">
+      <!-- 本机首次运行 / 重新加载引导：导入旧数据或全新开始 -->
+      <button class="wz-btn wz-ghost" id="wzImport" type="button" hidden>
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11"></path><path d="M8 10l4 4 4-4"></path><path d="M4 19h16"></path></svg>
+        导入数据
+      </button>
+      <button class="wz-btn wz-primary" id="wzNew" type="button" hidden>
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+        新建
+      </button>
+      <!-- 第 1 页不放圆形按钮：首次运行由「新建」直接进入下一步；老用户走这个文字按钮 -->
+      <button class="wz-next" id="wzGo" type="button" hidden>
+        下一步
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg>
+      </button>
+    </div>
+  </div>
+  <!-- 第 2 页：用户协议（正文由 00a0pack.py 从根目录 用户协议.txt 自动同步，勿手改生成区间） -->
+  <div class="wz-page" id="wzPage2" hidden>
+    <div class="wz-doc">
+      <div class="wz-doc-hd" id="wzDocHd" tabindex="-1">用户协议<span class="wz-doc-sub" id="wzDocVer"></span></div>
+      <div class="wz-doc-body" id="wzAgree" tabindex="0" role="region" aria-label="用户协议正文">
+          <!-- AGREEMENT:BEGIN -->
+          <h3 class="ag-h1">八点艺术时钟（BaDianChronoArt）用户协议</h3>
+          <p>生效日期：2026年12月9日 ｜ 更新日期：2026年12月9日</p>
+          <p>欢迎您使用由 <strong>八点工作室</strong>（Bilibili UP 主，以下简称"我们"或"开发者"）开发的 八点艺术时钟（BaDianChronoArt） 软件及相关服务（以下简称"本软件"）。</p>
+          <p>在您下载、安装、启动或使用本软件前，请您务必仔细阅读并充分理解本《用户协议》（以下简称"本协议"）的全部内容。<strong>当您开始使用本软件时，即视为您已阅读、理解并同意接受本协议的全部条款。</strong>如果您不同意本协议的任何内容，请立即停止安装、使用本软件。</p>
+          <h4 class="ag-h2">1. 软件定位与承诺</h4>
+          <p><strong>1.1 教育辅助工具</strong>：本软件是一款专为教育领域设计的工具，主要辅助教师进行班级作业管理、时间规划及组件展示。</p>
+          <p><strong>1.2 完全免费与纯净体验</strong>：本软件完全免费，我们承诺在软件内不包含任何形式的商业广告，且未来也不会加入强制广告。我们致力于为您提供纯净、专注的教学环境。</p>
+          <p><strong>1.3 安全可靠</strong>：本软件已通过第三方独立开发者的静态逆向检查，确认不存在恶意代码、下载执行、信息窃取或远程控制等安全漏洞。我们承诺不会在软件中植入任何后门程序。</p>
+          <h4 class="ag-h2">2. 系统权限与敏感行为说明（透明公开）</h4>
+          <p>为了向您（特别是教师用户）提供桌面挂件、Dock 预览、午休唤醒等特色功能，本软件在开发中使用了标准技术手段。在此，我们向您公开说明软件的敏感行为——<strong>所有数据均在您的本地设备处理，绝不外发</strong>：</p>
+          <ul>
+          <li><strong>2.1 注册表读写行为</strong>：为了记住您的偏好并实现开机自启，软件会读写当前用户的注册表项（如 <code>HKCU\...\Run</code>，仅限当前用户，不涉及系统级全局注册表）。同时，为了桌面壁纸预览功能，软件会读取当前系统壁纸的注册表路径。您可随时在软件设置中关闭"开机自启"。</li>
+          <li><strong>2.2 本地系统脚本（PowerShell）调用</strong>：软件（基于 Electron 框架）包含若干本地辅助脚本（PowerShell / JS），仅用于实现桌面壁纸嵌入、任务栏自动隐藏/恢复、系统音量读取/恢复（午休唤醒用）等前台交互功能。所有命令参数固定，未使用任何加密或编码指令。</li>
+          <li><strong>2.3 窗口信息与缩略图</strong>：Dock 栏预览功能需要获取您当前设备的窗口标题、进程名，并截取缩略图。我们郑重承诺：这些信息仅通过本地进程间通信（stdout）回传至软件主进程进行本地显示，<strong>绝对不会通过网络上传至任何服务器</strong>。</li>
+          <li><strong>2.4 严格的权限守卫（无内置浏览器）</strong>：软件内嵌的本地页面（<code>file://</code>）默认拒绝摄像头、麦克风、剪贴板、地理位置等敏感权限；<strong>本软件不含任何内置浏览器，不会加载任何远程网页</strong>。外部链接（如关于页的 B 站主页、QQ 群）点击后直接由系统默认浏览器打开，网页内容与网络访问均发生在浏览器中，与本软件无关。</li>
+          </ul>
+          <h4 class="ag-h2">3. 知识产权与使用限制（重点声明）</h4>
+          <p><strong>3.1 原创内容版权</strong>：本软件的核心代码、界面布局设计、原创美术素材及特定文案等知识产权，均归 <strong>八点工作室</strong> 所有，并受中华人民共和国著作权法及相关国际公约的保护。</p>
+          <p><strong>3.2 第三方资源声明</strong>：本软件使用了部分第三方资源（例如：华为官方图标、鸿蒙黑体字体等）。上述第三方资源的版权归其各自的权利人所有。八点工作室仅在符合相关法律法规及官方授权/免费商用许可的前提下进行使用，不对上述第三方资源主张任何版权。</p>
+          <p><strong>3.3 合法授权</strong>：我们授予您一项<strong>个人的、非排他性的、不可转让的、免费的许可</strong>，允许您出于非商业性的教育/个人目的在您的设备上下载、安装和使用本软件。</p>
+          <p><strong>3.4 严格禁止反向工程</strong>：未经八点工作室明确的书面授权，您不得（且不得允许或协助任何第三方）：</p>
+          <ul>
+          <li>对本软件的全部或任何部分（包括但不限于核心代码、逻辑架构）进行反编译（Decompile）、反汇编（Disassemble）、反向工程（Reverse Engineering）；</li>
+          <li>破解、修改、篡改本软件的任何核心代码、组件或安全机制；</li>
+          <li>提取或试图提取本软件的源代码；</li>
+          <li>使用任何第三方工具或技术手段绕过本软件的技术限制。</li>
+          </ul>
+          <p><strong>3.5 禁止商业用途与二次分发</strong>：未经书面许可，您不得将本软件用于任何商业盈利目的（如售卖、捆绑销售、作为商业引流工具等），不得出租、出借、复制、修改本软件，或创建衍生作品。如果您所在的学校/机构需要统一部署，请通过 B 站与我们联系获取授权。</p>
+          <h4 class="ag-h2">4. 用户的权利与义务（公平公正声明）</h4>
+          <p><strong>4.1 您的权利</strong>：您有权免费、平稳地使用本软件的全部现有功能；您有权通过QQ群等官方渠道向我们反馈 Bug、提出建议或投诉；您在使用过程中产生的数据（如班级名称、学生名单等），其所有权完全归属于您。</p>
+          <p><strong>4.2 您的义务</strong>：您承诺不利用本软件进行任何违反法律法规、侵犯他人合法权益（尤其是学生隐私）的活动。</p>
+          <p><strong>4.3 公平对待</strong>：我们承诺，绝不无故限制您的正常使用，绝不强制收集与软件功能无关的隐私数据，绝不出现"诱导付费"或"功能阉割"等侵犯用户权益的行为。</p>
+          <h4 class="ag-h2">5. 数据存储与隐私保护</h4>
+          <p><strong>5.1 本地化存储</strong>：本软件作为教育辅助工具，您输入的所有班级管理数据、媒体库、配置文件等，<strong>仅保存在您的本地电脑中</strong>（通常位于系统的 userData 或 appData 目录），八点工作室不会私自上传、收集或查阅。</p>
+          <p><strong>5.2 无网络监控与遥测</strong>：本软件未引入任何遥测、统计 SDK（如 Sentry、友盟等），无任何后台静默上报、远程下载器或 C2 服务器。<strong>软件自身不发起任何网络请求</strong>；唯一的联网动作发生在您主动点击"关于"页中的 B 站主页或 QQ 群链接时——此时由系统默认浏览器打开对应网页，软件不参与其中的网络访问。</p>
+          <p><strong>5.3 无数字签名说明</strong>：由于独立开发者条件限制，当前安装包未进行商业代码签名。这不会影响软件运行，但建议您务必从我们提供的八点软件U盘或QQ群等官方渠道下载，以确保软件纯净。</p>
+          <h4 class="ag-h2">6. 免责声明</h4>
+          <p><strong>6.1</strong> 本软件是按<strong>"现状"</strong>免费提供的。作为独立开发者，我们会尽最大努力保证软件的稳定性和安全性，但受限于开发条件和不可抗力，我们不保证软件绝对无瑕疵或不中断。</p>
+          <p><strong>6.2</strong> 因设备故障、系统重装、操作不当或不可抗力导致的本地数据丢失，八点工作室不承担赔偿责任，建议您定期备份重要的班级数据。</p>
+          <p><strong>6.3</strong> 本软件仅作为班级管理的辅助工具，不替代教师的专业判断与教学管理职责。</p>
+          <h4 class="ag-h2">7. 协议变更与终止</h4>
+          <p><strong>7.1</strong> 我们有权根据开发进度或法律法规变化适时修改本协议。协议变更后，我们会通过软件内公告或QQ群等渠道进行通知。<strong>若您继续使用，即视为接受修改后的协议。</strong></p>
+          <p><strong>7.2</strong> 若您违反本协议（尤其是第 3 条关于反向工程和知识产权的规定），八点工作室有权立即终止对您的授权，要求您停止使用并卸载本软件，并保留追究法律责任的权利。</p>
+          <h4 class="ag-h2">8. 法律适用与争议解决</h4>
+          <p><strong>8.1</strong> 本协议的订立、执行和解释均适用<strong>中华人民共和国法律</strong>。</p>
+          <p><strong>8.2</strong> 若双方就本协议内容发生任何争议，应友好协商解决；协商不成时，任何一方均可向八点工作室所在地有管辖权的人民法院提起诉讼。</p>
+          <h4 class="ag-h2">9. 联系我们</h4>
+          <p>如果您对本协议有任何疑问，或者需要进行特殊的授权（如学校统一部署等），请通过以下方式与我们联系：</p>
+          <ul>
+          <li>开发者：八点工作室</li>
+          <li>Bilibili 官方账号：八点工作室</li>
+          <li>联系方式：badiangongzuoshidh@163.com</li>
+          </ul>
+          <p>感谢您对八点工作室的支持！希望这款软件能为您减轻工作负担，祝您教学愉快！</p>
+          <p>© 2027 八点工作室 保留一切权利</p>
+        <!-- AGREEMENT:END -->
+      </div>
+    </div>
+    <label class="wz-agree" for="wzAgreeChk">
+      <input type="checkbox" id="wzAgreeChk">
+      <span class="wz-agree-box" aria-hidden="true"></span>
+      <span class="wz-agree-txt">我同意以上协议并会遵守</span>
+    </label>
+    <p class="wz-agree-tip" id="wzAgreeTip">请先勾选「我同意以上协议并会遵守」，再继续下一步</p>
+    <div class="wz-actions wz-actions-flat">
+      <div class="wz-nav">
+        <button class="wz-round" id="wzBack" type="button" aria-label="上一步" title="上一步">
+          <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+        </button>
+        <button class="wz-next is-locked" id="wzNext" type="button" aria-disabled="true">
+          下一步
+          <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- 第 3 页：个性化设置（仅本机首次运行、选择「新建」时出现） -->
+  <div class="wz-page" id="wzPagePrefs" hidden>
+    <div class="wz-prefs">
+      <div class="wz-prefs-hd" tabindex="-1">调整你的个性化设置<span class="wz-doc-sub">随时能改</span></div>
+      <div class="wz-prefs-body">
+        <div class="wz-pref-row">
+          <span class="wz-pref-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3v9"></path><path d="M7.5 6.6a8 8 0 1 0 9 0"></path></svg>
+          </span>
+          <div class="wz-pref-main">
+            <div class="wz-pref-name">开机自启动</div>
+            <div class="wz-pref-desc">电脑开机后自动把八点艺术时钟叫起来，桌面常驻、Dock 与小组件随即可用；不想让它自己起来可以关掉。</div>
+          </div>
+          <button class="wz-sw on" id="wzSwStart" type="button" role="switch" aria-checked="true" aria-label="开机自启动"></button>
+        </div>
+        <div class="wz-pref-row">
+          <span class="wz-pref-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"></rect><path d="M8 20h8"></path><path d="M12 16v4"></path></svg>
+          </span>
+          <div class="wz-pref-main">
+            <div class="wz-pref-name">桌面 Dock</div>
+            <div class="wz-pref-desc">贴在桌面底部的一条常驻栏：快速录入作业、查看今日作业，还能一键打开考试计时、文件、任务等常用功能与桌面小组件。</div>
+          </div>
+          <button class="wz-sw on" id="wzSwDock" type="button" role="switch" aria-checked="true" aria-label="桌面 Dock"></button>
+        </div>
+        <p class="wz-pref-hint">更多设置可以在软件里的 <strong>设置 → 个性化</strong> 中随时调整。</p>
+      </div>
+    </div>
+    <div class="wz-actions wz-actions-flat">
+      <div class="wz-nav">
+        <button class="wz-round" id="wzBackPrefs" type="button" aria-label="上一步" title="上一步">
+          <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+        </button>
+        <button class="wz-next" id="wzNextPrefs" type="button">
+          下一步
+          <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- 第 4 页：帮助提示（仅本机首次运行 / 重新加载引导的用户看到；老用户跳过这一页） -->
+  <div class="wz-page" id="wzPage3" hidden>
+    <div class="wz-stage">
+      <p class="wz-hi">小提示</p>
+      <h1 class="wz-title wz-title-sm" tabindex="-1">需要帮助时</h1>
+      <p class="wz-hint-txt">打开 <strong>设置 → 关于 → 八点说明书及《用户协议》</strong>，即可看到完整的图文说明书。<br>桌面常驻与 Dock、考试计时、作业管理、午睡唤醒、数据导入导出都在里面。</p>
+    </div>
+    <div class="wz-actions">
+      <button class="wz-round" id="wzBack3" type="button" aria-label="上一步" title="上一步">
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+      </button>
+      <button class="wz-btn wz-ghost" id="wzManual" type="button">
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10.5 5.2 8.4 4.5 6 4.5H4.5v13H6c2.4 0 4.5.7 6 2"></path><path d="M12 6.5c1.5-1.3 3.6-2 6-2h1.5v13H18c-2.4 0-4.5.7-6 2"></path><path d="M12 6.5v13"></path></svg>
+        打开八点说明书
+      </button>
+      <button class="wz-next" id="wzNext3" type="button">
+        下一步
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg>
+      </button>
+    </div>
+  </div>
+  <!-- 第 4 页：共同努力（最后一页，所有用户都会看到） -->
+  <div class="wz-page" id="wzPage4" hidden>
+    <div class="wz-stage">
+      <p class="wz-hi">一起把它做得更好</p>
+      <h1 class="wz-title" tabindex="-1">共同努力</h1>
+      <p class="wz-hint-txt">
+        这款软件由八点工作室一个人开发维护，你的每一条反馈都会被认真看完——它可能变成下一个版本里的功能，也可能帮我们提前发现一个 Bug。
+        欢迎随时告诉我们你的想法：<strong>badiangongzuoshidh@163.com</strong>，或者在 <strong>设置 → 关于</strong> 里点「八点工作室」联系我们。<br>
+        无论是老师、学生还是同行，我们都希望和你一起，把它打磨得更好用。
+      </p>
+    </div>
+    <div class="wz-actions">
+      <button class="wz-round" id="wzBack4" type="button" aria-label="上一步" title="上一步">
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+      </button>
+      <button class="wz-next wz-next-lead" id="wzDone" type="button">
+        <svg class="wz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>
+        完成
+      </button>
+    </div>
+  </div>
+
+  <!-- 关闭确认：用户第一次点窗口关闭时出现（主进程拦截，见 main.js 'close'） -->
+  <div class="wz-modal" id="wzCloseDlg" hidden>
+    <div class="wz-modal-card" role="alertdialog" aria-modal="true"
+         aria-labelledby="wzCloseTitle" aria-describedby="wzCloseDesc">
+      <h3 class="wz-modal-title" id="wzCloseTitle">引导还没有完成</h3>
+      <p class="wz-modal-desc" id="wzCloseDesc">
+        现在关闭会直接退出程序，本机的引导进度不会保存，下次启动仍要从第 1 页重新开始。
+        确定要关闭吗？
+      </p>
+      <div class="wz-modal-actions">
+        <button class="wz-btn wz-ghost wz-btn-sm" id="wzCloseOk" type="button">确认关闭</button>
+        <button class="wz-btn wz-primary wz-btn-sm" id="wzCloseNo" type="button">不关闭</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  /* ===== 启动引导向导（独立窗口版） =====
+   * 版本常量由 00a0pack.py 打包时从 js/app.js 自动同步，不要手改。 */
+  var APP_VERSION = '2.6.0';
+  var RES_VERSION = '2.3';
+
+  (function () {
+    var urlMode = (location.search || '');
+    var forceNew = urlMode.indexOf('mode=new') >= 0; /* 工程菜单「重新加载引导」：强制 3 页模式 */
+
+    /* 老用户判定：localStorage 里存在任意 badian.* 键即为本机已有数据 */
+    var hasCache = false;
+    if (!forceNew) {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var lk = localStorage.key(i);
+          if (lk && lk.indexOf('badian.') === 0) { hasCache = true; break; }
+        }
+      } catch (e) {}
+    }
+
+    var page1 = document.getElementById('wzPage1');
+    var page2 = document.getElementById('wzPage2');
+    var page3 = document.getElementById('wzPage3');
+    var page4 = document.getElementById('wzPage4');
+    var pageSet = document.getElementById('wzPagePrefs');
+    var stepEl = document.getElementById('wzStep');
+    var verEl = document.getElementById('wzVer');
+    var docVer = document.getElementById('wzDocVer');
+    var docBody = document.getElementById('wzAgree');
+    var chk = document.getElementById('wzAgreeChk');
+    var btnNext = document.getElementById('wzNext');
+    var btnBack = document.getElementById('wzBack');
+    var btnBack3 = document.getElementById('wzBack3');
+    var btnBack4 = document.getElementById('wzBack4');
+    var btnNext3 = document.getElementById('wzNext3');
+    var btnGo = document.getElementById('wzGo');
+    var btnNew = document.getElementById('wzNew');
+    var btnImport = document.getElementById('wzImport');
+    var btnManual = document.getElementById('wzManual');
+    var btnDone = document.getElementById('wzDone');
+    var btnBackPrefs = document.getElementById('wzBackPrefs');
+    var btnNextPrefs = document.getElementById('wzNextPrefs');
+
+    if (verEl) { verEl.textContent = 'v' + APP_VERSION + ' · 资源 ' + RES_VERSION; }
+    if (docVer) { docVer.textContent = 'v' + APP_VERSION; }
+
+    /* 第 1 页不放圆形按钮：首次运行由「导入数据 / 新建」进下一步，老用户用「下一步」文字按钮 */
+    if (hasCache) {
+      if (btnGo) { btnGo.hidden = false; }
+    } else {
+      if (btnImport) { btnImport.hidden = false; }
+      if (btnNew) { btnNew.hidden = false; }
+    }
+
+    /* 页序按模式决定：
+       新建（本机首次运行）5 页：欢迎 → 协议 → 个性化 → 帮助 → 共同努力
+       老用户 3 页：欢迎 → 协议 → 共同努力
+       导入 2 页：欢迎 → 协议 */
+    var pending = hasCache ? 'go' : ''; /* go=老用户继续 / new=全新开始 / import=导入数据 */
+    var ALL_PAGES = [page1, page2, pageSet, page3, page4];
+    function order() {
+      if (pending === 'import') { return [page1, page2]; }
+      if (pending === 'go') { return [page1, page2, page4]; }
+      return [page1, page2, pageSet, page3, page4];
+    }
+
+    var staticTimer = null;
+    /* 看门狗：动画被节流/未播放时强制落到终态；每次切页重置，保证切页后仍能重放动画 */
+    function armWatchdog() {
+      if (staticTimer) { clearTimeout(staticTimer); }
+      document.body.classList.remove('wz-static');
+      staticTimer = setTimeout(function () { document.body.classList.add('wz-static'); }, 2200);
+    }
+
+    var curPage = null;   /* 当前显示的页（退场动画从这里出发） */
+    var switching = false; /* 退场动画进行中：忽略重复点击 */
+
+    /* 真正换页：隐藏旧页、显示目标页并重放入场动画（n 为当前模式下的页序号，从 1 起） */
+    function renderPage(n) {
+      var list = order();
+      var idx = Math.min(Math.max(n, 1), list.length) - 1;
+      var cur = list[idx];
+      if (stepEl) { stepEl.textContent = (idx + 1) + ' / ' + list.length; }
+      for (var i = 0; i < ALL_PAGES.length; i++) {
+        if (!ALL_PAGES[i]) { continue; }
+        ALL_PAGES[i].classList.remove('enter', 'leave');
+        ALL_PAGES[i].hidden = ALL_PAGES[i] !== cur;
+      }
+      curPage = cur;
+      if (cur) {
+        void cur.offsetWidth; /* 强制回流，保证动画每次都能重放 */
+        cur.classList.add('enter');
+        if (window.__wzOnPage) { window.__wzOnPage(cur, idx + 1, list.length); } /* 无障碍：播报并落焦点 */
+      }
+      if (cur === page2 && docBody) { docBody.scrollTop = 0; }
+      armWatchdog();
+    }
+
+    /* 切页：当前页各项一起向上滑出，退场结束再换页（首次渲染直接落页） */
+    function showPage(n) {
+      if (switching) { return; }
+      var list = order();
+      var idx = Math.min(Math.max(n, 1), list.length) - 1;
+      var target = list[idx];
+      if (!target) { return; }
+      if (curPage && curPage !== target && !curPage.hidden) {
+        switching = true;
+        var from = curPage;
+        from.classList.remove('enter');
+        from.classList.add('leave');
+        setTimeout(function () {
+          from.classList.remove('leave');
+          from.hidden = true;
+          switching = false;
+          renderPage(n);
+        }, 258); /* 退场动画 0.24s，留一点余量后再换页 */
+        return;
+      }
+      renderPage(n);
+    }
+    showPage(1);
+
+    /* 窗口真正显示后才排入场动画：双击 rAF 给 body 加 ready；看门狗兜底强制终态 */
+    (function () {
+      function markReady() {
+        document.body.classList.add('ready');
+        armWatchdog();
+      }
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () { requestAnimationFrame(markReady); });
+      } else {
+        setTimeout(markReady, 32);
+      }
+    })();
+
+    /* 清空全部 badian.* 缓存键（新建：不留任何上一位用户的数据） */
+    function clearLocalStorage() {
+      try {
+        var keys = [];
+        for (var j = 0; j < localStorage.length; j++) {
+          var k = localStorage.key(j);
+          if (k && k.indexOf('badian.') === 0) { keys.push(k); }
+        }
+        for (var m = 0; m < keys.length; m++) {
+          try { localStorage.removeItem(keys[m]); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
+    /* 清空 IndexedDB('badianNap'/files) 里的链接文件（与设置页「重置」同库同表）；
+       关窗口会打断事务，所以清完（或最多 400ms）再通知主进程 */
+    function clearFiles(done) {
+      var called = false;
+      function once() {
+        if (called) { return; }
+        called = true;
+        if (done) { done(); }
+      }
+      try {
+        var rq = indexedDB.open('badianNap', 1);
+        rq.onupgradeneeded = function () { try { rq.result.createObjectStore('files'); } catch (e) {} };
+        rq.onsuccess = function () {
+          var db = rq.result;
+          try {
+            var tx = db.transaction('files', 'readwrite');
+            tx.objectStore('files').clear();
+            tx.oncomplete = function () { try { db.close(); } catch (e) {} once(); };
+            tx.onerror = once;
+            tx.onabort = once;
+          } catch (e) { once(); }
+        };
+        rq.onerror = once;
+        setTimeout(once, 400);
+      } catch (e) { once(); }
+    }
+
+    var finished = false;
+
+    /* 告诉主进程：收起本窗口并按 action 继续启动（go=直接进入 / new=清空后进入 / import=进入后调起导入） */
+    function sendFinish() {
+      var act = pending === 'new' ? 'new' : (pending === 'import' ? 'import' : 'go');
+      if (window.electronAPI && window.electronAPI.wizardFinish) {
+        window.electronAPI.wizardFinish(act);
+        return;
+      }
+      /* 降级：直接用浏览器打开（没有 electronAPI）时只把界面收掉，不报错 */
+      document.body.classList.add('done');
+      var pages = [page1, page2, pageSet, page3, page4];
+      for (var i = 0; i < pages.length; i++) { if (pages[i]) { pages[i].hidden = true; } }
+      if (stepEl) { stepEl.textContent = ''; }
+    }
+
+    /* 结束流程：新建的话先在向导里把本地数据清干净，再交还主进程 */
+    function finish() {
+      if (finished) { return; }
+      finished = true;
+      if (pending === 'new') {
+        clearLocalStorage();
+        clearFiles(sendFinish);
+        return;
+      }
+      sendFinish();
+    }
+
+    if (btnGo) {
+      /* 老用户（有缓存）：直接继续，不清数据 */
+      btnGo.addEventListener('click', function () { pending = 'go'; showPage(2); });
+    }
+    if (btnNew) {
+      btnNew.addEventListener('click', function () { pending = 'new'; showPage(2); });
+    }
+    if (btnImport) {
+      btnImport.addEventListener('click', function () { pending = 'import'; showPage(2); });
+    }
+    if (btnBack) {
+      btnBack.addEventListener('click', function () { showPage(1); });
+    }
+    if (btnBack3) {
+      /* 帮助页的上一页：新建用户是「个性化设置」，所以按当前页序算，不能写死 2 */
+      btnBack3.addEventListener('click', function () { showPage(order().indexOf(page3)); });
+    }
+    if (btnNext3) {
+      btnNext3.addEventListener('click', function () { showPage(5); });
+    }
+    if (btnBack4) {
+      btnBack4.addEventListener('click', function () { showPage(order().length - 1); });
+    }
+    if (chk && btnNext) {
+      var tipEl = document.getElementById('wzAgreeTip');
+      var tipTimer = null;
+      var nudgeTimer = null;
+      /* 未勾选 = 灰但可点；勾上立即变绿 */
+      function syncNext() {
+        btnNext.classList.toggle('is-locked', !chk.checked);
+        btnNext.setAttribute('aria-disabled', chk.checked ? 'false' : 'true');
+      }
+      /* 未勾选就点「下一步」：不前进，摇一下勾选行 + 亮出提示，把注意力引过去 */
+      function nudgeAgree() {
+        var row = document.querySelector('.wz-agree');
+        if (row) {
+          row.classList.remove('nudge');
+          void row.offsetWidth; /* 强制回流，连点也能重播 */
+          row.classList.add('nudge');
+          if (nudgeTimer) { clearTimeout(nudgeTimer); }
+          nudgeTimer = setTimeout(function () { row.classList.remove('nudge'); }, 620);
+        }
+        if (tipEl) {
+          tipEl.classList.add('show');
+          if (tipTimer) { clearTimeout(tipTimer); }
+          tipTimer = setTimeout(function () { tipEl.classList.remove('show'); }, 2800);
+        }
+        try { chk.focus(); } catch (e) {}
+      }
+      chk.addEventListener('change', function () {
+        syncNext();
+        if (chk.checked && tipEl) { tipEl.classList.remove('show'); }
+      });
+      /* 导入模式：同意协议后直接进软件（进软件时自动弹选择 .json 存档）
+         新建：勾完协议进入第 3 页个性化设置；老用户：直接进最后一页「共同努力」 */
+      btnNext.addEventListener('click', function () {
+        if (!chk.checked) { nudgeAgree(); return; }
+        if (pending === 'import') { finish(); return; }
+        showPage(3);
+      });
+      syncNext();
+    }
+    /* 第 3 页：打开说明书（独立窗口，向导留在原地）/ 完成（结束向导并进入软件） */
+    if (btnManual) {
+      btnManual.addEventListener('click', function () {
+        if (window.electronAPI && window.electronAPI.openManual) { window.electronAPI.openManual(); }
+      });
+    }
+    if (btnDone) {
+      btnDone.addEventListener('click', function () { finish(); });
+    }
+
+    /* 第 3 页：个性化设置（只有本机首次运行选「新建」时才出现）
+       两个开关只写偏好，不在这里创建桌面层窗口——桌面层要等向导结束才起来 */
+    (function bindPrefs() {
+      var swStart = document.getElementById('wzSwStart');
+      var swDock = document.getElementById('wzSwDock');
+      var api = window.electronAPI || {};
+      var prefStartup = true; /* 默认都开 */
+      var prefDock = true;
+      function paint(btn, on) {
+        if (!btn) { return; }
+        btn.classList.toggle('on', !!on);
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+      function save() {
+        if (api.wizardPrefsSet) { api.wizardPrefsSet({ startup: prefStartup, dock: prefDock }); }
+      }
+      if (api.wizardPrefsGet) {
+        api.wizardPrefsGet().then(function (r) {
+          if (!r) { return; }
+          prefStartup = r.startup !== false;
+          prefDock = r.dock !== false;
+          paint(swStart, prefStartup);
+          paint(swDock, prefDock);
+        }, function () {});
+      }
+      if (swStart) { swStart.addEventListener('click', function () { prefStartup = !prefStartup; paint(swStart, prefStartup); save(); }); }
+      if (swDock) { swDock.addEventListener('click', function () { prefDock = !prefDock; paint(swDock, prefDock); save(); }); }
+      if (btnBackPrefs) { btnBackPrefs.addEventListener('click', function () { showPage(2); }); }
+      if (btnNextPrefs) { btnNextPrefs.addEventListener('click', function () { showPage(4); }); }
+    })();
+
+    /* ===== 关闭拦截：主进程拦下窗口关闭后，在这里弹确认框 ===== */
+    var dlg = document.getElementById('wzCloseDlg');
+    var dlgOk = document.getElementById('wzCloseOk');
+    var dlgNo = document.getElementById('wzCloseNo');
+    function hideDlg() { if (dlg) { dlg.hidden = true; } }
+    if (window.electronAPI && window.electronAPI.wizardAskClose) {
+      window.electronAPI.wizardAskClose(function () {
+        if (!dlg) { return; }
+        dlg.hidden = false;
+        try { dlgNo.focus(); } catch (e) { /* 焦点失败不影响使用 */ }
+      });
+    }
+    if (dlgOk) {
+      dlgOk.addEventListener('click', function () {
+        if (window.electronAPI && window.electronAPI.wizardConfirmClose) {
+          window.electronAPI.wizardConfirmClose(); /* 主进程收窗口 → 整个程序退出 */
+        }
+      });
+    }
+    if (dlgNo) { dlgNo.addEventListener('click', hideDlg); }
+    /* Esc = 不关闭（安全默认），只在弹窗打开时拦 */
+    document.addEventListener('keydown', function (e) {
+      if (dlg && !dlg.hidden && e.key === 'Escape') { e.preventDefault(); hideDlg(); }
+    });
+
+    /* ===== 无障碍模式 =====
+       目的：不代替读屏软件，只把界面整理成读屏软件读得懂的样子——
+       补齐朗读名称、页面切换时播报并落焦点、正文可聚焦后用方向键逐行读。
+       开关状态写在 localStorage（键名不带 badian. 前缀）：新建用户清空 badian.* 时不会被一并清掉。 */
+    (function bindA11y() {
+      var KEY = 'badianA11y';
+      var btn = document.getElementById('wzA11y');
+      var sr = document.getElementById('wzSr');
+      var on = false;
+
+      function announce(msg) {
+        if (!sr || !msg) { return; }
+        sr.textContent = ''; /* 先清空，保证同样的内容也能被再次念出来 */
+        setTimeout(function () { sr.textContent = msg; }, 40);
+      }
+
+      /* 当前页的标题元素（用于播报与落焦点）：欢迎/帮助/共同努力是 h1，协议与个性化是标题条 */
+      function pageTitle(page) {
+        if (!page) { return null; }
+        return page.querySelector('.wz-title, .wz-doc-hd, .wz-prefs-hd');
+      }
+
+      /* 落焦点：协议页直接落在正文（方向键可逐行滚动朗读），其它页落在标题 */
+      function focusPage(page) {
+        if (!page || page.hidden) { return; }
+        try {
+          if (page === page2 && docBody) { docBody.focus(); return; }
+          var t = pageTitle(page);
+          if (t) { t.focus(); }
+        } catch (e) {}
+      }
+
+      function paint() {
+        if (!btn) { return; }
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.setAttribute('aria-label', on ? '无障碍模式，已开启' : '无障碍模式，已关闭');
+        btn.title = on ? '无障碍模式（已开启）' : '无障碍模式';
+      }
+
+      /* 视觉项的联动：总开关一开，高对比 / 关动画 / 大指针 / 十字光标 / 加粗 / 大字号全部生效 */
+      function syncVisual() {
+        var root = document.documentElement;
+        root.classList.toggle('wz-a11y-on', on);
+        root.classList.toggle('hc', on);
+        root.classList.toggle('nomo', on);
+        root.classList.toggle('bigcur', on);
+        root.classList.toggle('crossimg', on);
+        root.classList.toggle('bold', on);
+        /* 大字号：整页缩放（与主程序同一套做法，走 webFrame） */
+        try {
+          var api = window.electronAPI;
+          if (api && typeof api.setZoom === 'function') { api.setZoom(on ? 1.3 : 1); }
+        } catch (e) {}
+      }
+
+      /* 十字光标：跟随指针的红白十字 */
+      var crossEl = null;
+      function ensureCross() {
+        if (crossEl && crossEl.parentNode) { return crossEl; }
+        crossEl = document.createElement('div');
+        crossEl.className = 'wz-cross';
+        crossEl.setAttribute('aria-hidden', 'true');
+        crossEl.innerHTML =
+          '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+          '<g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round">' +
+          '<path d="M32 5v17M32 42v17M5 32h17M42 32h17"/></g>' +
+          '<g fill="none" stroke="#e01b1b" stroke-width="2.4" stroke-linecap="round">' +
+          '<path d="M32 5v17M32 42v17M5 32h17M42 32h17"/></g>' +
+          '<circle cx="32" cy="32" r="3.2" fill="#e01b1b" stroke="#ffffff" stroke-width="1.2"/></svg>';
+        document.body.appendChild(crossEl);
+        return crossEl;
+      }
+      document.addEventListener('pointermove', function (e) {
+        if (!on) { return; }
+        var el = ensureCross();
+        el.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0)';
+      }, { passive: true });
+
+      function apply(next, silent) {
+        on = !!next;
+        syncVisual();
+        paint();
+        try {
+          localStorage.setItem(KEY, on ? '1' : '0');
+          /* 向导这边只有总开关：开 = 六项全开（主程序里可以再单独关掉某一项） */
+          if (on) { localStorage.setItem('badianA11yOpts', '{"zoom":1,"bold":1,"contrast":1,"nomotion":1,"cursor":1,"cross":1}'); }
+        } catch (e) {}
+        if (silent) { return; }
+        if (on) {
+          announce('已开启无障碍模式');
+          setTimeout(function () { focusPage(curPage); }, 120);
+        } else {
+          announce('已关闭无障碍模式');
+        }
+      }
+
+      /* 切页钩子：开启态下播报「第 n 页，共 m 页：标题」并把焦点落到新页面 */
+      window.__wzOnPage = function (page, n, total) {
+        if (!on) { return; }
+        var t = pageTitle(page);
+        var name = t ? t.textContent.replace(/\s+/g, ' ').trim() : '';
+        announce('第 ' + n + ' 页，共 ' + total + ' 页' + (name ? '：' + name : ''));
+        focusPage(page);
+      };
+
+      if (btn) {
+        btn.addEventListener('click', function () { apply(!on); });
+      }
+
+      /* 初始化：读上次的选择（默认关闭，不打扰普通用户） */
+      try { on = localStorage.getItem(KEY) === '1'; } catch (e) { on = false; }
+      document.documentElement.classList.toggle('wz-a11y-on', on);
+      syncVisual(); /* 上次就是开启态：进页面即套用高对比 / 大字号等视觉项 */
+      paint();
+      if (on) {
+        /* 已经是开启态：进页面后直接播报当前页 */
+        setTimeout(function () { if (curPage) { window.__wzOnPage(curPage, 1, order().length); } }, 220);
+      }
+    })();
+  })();
+</script>
+</body>
+</html>

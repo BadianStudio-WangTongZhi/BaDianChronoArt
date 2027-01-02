@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实况胶囊</title>
+<style>
+  /* 数字显示时钟专用字体：Quicksand 圆体（fon/round/ 下 5 个字重） */
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 300;
+    src: url('fon/round/Quicksand-Light.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 400;
+    src: url('fon/round/Quicksand-Regular.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 500;
+    src: url('fon/round/Quicksand-Medium.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 600;
+    src: url('fon/round/Quicksand-SemiBold.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 700;
+    src: url('fon/round/Quicksand-Bold.ttf') format('truetype');
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    overflow: visible;
+    -webkit-user-select: none;
+    user-select: none;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  }
+
+  /* 舞台：尺寸由内容决定；窗口按「展开态」尺寸固定，hover 时不再改窗口大小（避免抽搐） */
+  #lcStage {
+    position: fixed;
+    top: 0; left: 0;
+    width: max-content;
+    height: max-content;
+    padding: 12px;
+  }
+
+  /* ============================================================
+     通用胶囊：高度 34px，长度 = 图标 + 文字
+  ============================================================ */
+  .lc-pill {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px 0 8px;
+    border-radius: 17px;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    background: rgba(18, 20, 26, 0.72);
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.36),
+                inset 0 1px 1px rgba(255, 255, 255, 0.24);
+    transform-origin: top left;
+    transition: padding 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                border-radius 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                gap 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                background 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  @keyframes lc-in {
+    from { opacity: 0; transform: scale(0.7); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  /* 图标容器：午睡时圆环套在图标外面 */
+  .lc-leading {
+    position: relative;
+    flex-shrink: 0;
+    width: 24px; height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .lc-icon {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #5c9eff, #7b6bff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    line-height: 1;
+    color: #fff;
+    box-shadow: 0 1px 5px rgba(92, 158, 255, 0.4);
+    transition: background 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* 剩余时长圆环（午睡专用） */
+  .lc-ring {
+    position: absolute;
+    inset: -2px;
+    width: 28px; height: 28px;
+    transform: rotate(-90deg);
+    opacity: 0;
+    transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+  }
+  .lc-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 2; }
+  .lc-ring-fg {
+    fill: none;
+    stroke: #b07bff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s linear;
+  }
+
+  .lc-text {
+    display: flex;
+    flex-direction: column;
+    white-space: nowrap;
+    line-height: 1.15;
+  }
+  .lc-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+    letter-spacing: 0.3px;
+    transition: color 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .lc-sub {
+    max-height: 0;
+    opacity: 0;
+    margin-top: 0;
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.5);
+    letter-spacing: 0.2px;
+    overflow: hidden;
+    transition: max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                margin-top 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* 悬停展开：胶囊稍微变大，图标 + 圆环一起放大，底部露出详细灰字 */
+  .lc-pill.lc-expanded {
+    padding: 7px 14px 7px 9px;
+    border-radius: 13px;
+    gap: 9px;
+  }
+  .lc-pill.lc-expanded .lc-leading { transform: scale(1.14); }
+  .lc-pill.lc-expanded .lc-sub {
+    max-height: 15px;
+    opacity: 1;
+    margin-top: 2px;
+  }
+  /* 收起动画：主进程延时隐藏窗口，页面内先缩小淡出 */
+  body.lc-fading .lc-pill,
+  body.lc-fading .lc-indicator {
+    opacity: 0 !important;
+    transform: scale(0.7) !important;
+    transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+
+  /* ============================================================
+     失焦指示灯：实心不透明圆点（不做 opacity 动画，排除一切动画/透明度因素）
+  ============================================================ */
+  .lc-indicator {
+    display: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #5c9eff;
+    border: 2px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 14px rgba(92, 158, 255, 0.95), 0 0 4px rgba(255, 255, 255, 0.8);
+  }
+  body.lc-indicator .lc-indicator { display: block; }
+  /* 午睡状态灯：紫色 */
+  body.lc-indicator.lc-nap-dot .lc-indicator {
+    background: #b07bff;
+    box-shadow: 0 0 14px rgba(176, 123, 255, 0.95), 0 0 4px rgba(255, 255, 255, 0.8);
+  }
+  /* 自检块：完全不透明红块，用于判断「窗口没显示」还是「页面没画」 */
+  .lc-selftest {
+    display: none;
+    width: 140px; height: 56px;
+    background: #ff2d2d;
+    border-radius: 8px;
+  }
+  body.lc-selftest .lc-selftest { display: block; }
+
+  /* ============================================================
+     形态
+  ============================================================ */
+  body.lc-time .lc-pill {
+    display: inline-flex;
+    gap: 0;
+    padding: 0 13px;
+    animation: lc-in 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.lc-time .lc-leading { display: none; }
+  body.lc-time .lc-title {
+    font-family: 'Quicksand', "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: rgba(255, 255, 255, 0.95);
+  }
+  body.lc-time .lc-sub { display: none; }
+
+  body.lc-nap .lc-pill {
+    display: inline-flex;
+    background: rgba(30, 22, 46, 0.74);
+    border-color: rgba(176, 123, 255, 0.42);
+    box-shadow: 0 5px 14px rgba(60, 30, 110, 0.38),
+                inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    animation: lc-in 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.lc-nap .lc-ring { opacity: 1; }
+  body.lc-nap .lc-icon {
+    background: linear-gradient(135deg, #b07bff, #7c5cff);
+    box-shadow: 0 1px 5px rgba(150, 100, 255, 0.45);
+  }
+  body.lc-nap .lc-title { color: rgba(240, 232, 255, 0.95); }
+
+  body.lc-content .lc-pill {
+    display: inline-flex;
+    animation: lc-in 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  body.lc-exam .lc-pill {
+    display: inline-flex;
+    border-color: rgba(255, 150, 80, 0.45);
+    background: rgba(60, 30, 20, 0.72);
+    animation: lc-in 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.lc-exam .lc-icon {
+    background: linear-gradient(135deg, #ff9966, #ff6b6b);
+    box-shadow: 0 1px 5px rgba(255, 120, 80, 0.45);
+  }
+</style>
+</head>
+<body>
+  <div id="lcStage">
+    <div class="lc-selftest" id="lcSelftest"></div>
+    <div class="lc-indicator" id="lcIndicator"></div>
+
+    <div class="lc-pill" id="lcPill">
+      <div class="lc-leading">
+        <svg class="lc-ring" viewBox="0 0 28 28" aria-hidden="true">
+          <circle class="lc-ring-bg" cx="14" cy="14" r="12"></circle>
+          <circle class="lc-ring-fg" id="lcRingFg" cx="14" cy="14" r="12"></circle>
+        </svg>
+        <div class="lc-icon" id="lcIcon">⏰</div>
+      </div>
+      <div class="lc-text">
+        <div class="lc-title" id="lcTitle">--:--</div>
+        <div class="lc-sub" id="lcSub">详情</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const { ipcRenderer } = require('electron');
+
+const body = document.body;
+const pill = document.getElementById('lcPill');
+const lcTitle = document.getElementById('lcTitle');
+const lcSub = document.getElementById('lcSub');
+const lcIcon = document.getElementById('lcIcon');
+const ringFg = document.getElementById('lcRingFg');
+
+const RING_C = 2 * Math.PI * 12;
+ringFg.style.strokeDasharray = String(RING_C);
+
+let currentForm = '';
+let napInfo = { active: false, startTs: 0, endTs: 0 };
+let expanded = false;
+let collapseTimer = null;
+
+const FORM_CLASSES = ['lc-indicator', 'lc-nap-dot', 'lc-time', 'lc-nap', 'lc-content', 'lc-exam'];
+const FORM_MAP = {
+  'indicator':     ['lc-indicator'],
+  'nap-indicator': ['lc-indicator', 'lc-nap-dot'],
+  'time':          ['lc-time'],
+  'nap':           ['lc-nap'],
+  'content':       ['lc-content'],
+  'exam':          ['lc-exam']
+};
+
+/* 窗口固定 260×80，内容在左上自适应，不需要再做尺寸上报 */
+
+function resetHover() {
+  expanded = false;
+  if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; }
+  pill.classList.remove('lc-expanded');
+}
+
+function setForm(form) {
+  ipcRenderer.send('lc-page-form', form);   /* 诊断：回报页面实际渲染形态 */
+  if (form === currentForm) { return; }
+
+  if (form === 'hide') {
+    if (currentForm === '') { currentForm = 'hide'; return; }
+    currentForm = 'hide';
+    resetHover();
+    body.classList.add('lc-fading');
+    setTimeout(() => {
+      if (currentForm !== 'hide') { return; }
+      FORM_CLASSES.forEach(c => body.classList.remove(c));
+      body.classList.remove('lc-fading');
+    }, 440);
+    return;
+  }
+
+  currentForm = form;
+  body.classList.remove('lc-fading');
+  resetHover();
+  FORM_CLASSES.forEach(c => body.classList.remove(c));
+  (FORM_MAP[form] || []).forEach(c => body.classList.add(c));
+
+  if (form === 'nap') {
+    lcTitle.textContent = '午睡模式';
+    lcIcon.textContent = '🌙';
+    renderNapDetail();
+  } else if (form === 'exam') {
+    lcTitle.textContent = '考试中';
+    lcIcon.textContent = '📝';
+  } else if (form === 'time') {
+    lcIcon.textContent = '⏰';
+    updateClock();
+  } else if (form === 'content') {
+    lcIcon.textContent = '⏰';
+  }
+}
+
+/* ---- 时钟兜底：HH:MM（无秒） ---- */
+function updateClock() {
+  if (currentForm !== 'time') { return; }
+  const now = new Date();
+  lcTitle.textContent =
+    String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+updateClock();
+setInterval(updateClock, 30 * 1000);
+
+/* ---- 午睡详情：圆环随剩余时间缩减 + 灰字 ---- */
+function renderNapDetail() {
+  if (!napInfo.active) { return; }
+  const now = Date.now();
+  const total = Math.max(1, napInfo.endTs - napInfo.startTs);
+  const remain = Math.max(0, napInfo.endTs - now);
+  const frac = Math.max(0, Math.min(1, remain / total));
+  ringFg.style.strokeDashoffset = String(RING_C * (1 - frac));
+
+  const end = new Date(napInfo.endTs);
+  const eh = String(end.getHours()).padStart(2, '0');
+  const em = String(end.getMinutes()).padStart(2, '0');
+  const mins = Math.max(0, Math.ceil(remain / 60000));
+  const txt = mins >= 60
+    ? (Math.floor(mins / 60) + ' 小时 ' + (mins % 60) + ' 分钟')
+    : (mins + ' 分钟');
+  lcSub.textContent = eh + ':' + em + ' 唤醒 · 剩余 ' + txt;
+}
+setInterval(renderNapDetail, 1000);
+
+ipcRenderer.on('lc-nap', (_e, info) => {
+  napInfo = info || { active: false, startTs: 0, endTs: 0 };
+  if (currentForm === 'nap') { renderNapDetail(); }
+});
+
+/* ---- 悬停：整窗穿透 + 转发鼠标移动，命中胶囊矩形才展开（不 resize，无抽搐） ---- */
+function hitPill(x, y) {
+  const r = pill.getBoundingClientRect();
+  return x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2;
+}
+window.addEventListener('mousemove', (e) => {
+  if (currentForm !== 'nap') { return; }
+  if (hitPill(e.clientX, e.clientY)) {
+    if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; }
+    if (!expanded) { expanded = true; pill.classList.add('lc-expanded'); }
+  } else if (expanded && !collapseTimer) {
+    /* 稍作延迟再收起，避免边缘判定抖动 */
+    collapseTimer = setTimeout(() => {
+      collapseTimer = null;
+      expanded = false;
+      pill.classList.remove('lc-expanded');
+    }, 140);
+  }
+});
+window.addEventListener('mouseleave', () => {
+  if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; }
+  if (expanded) { expanded = false; pill.classList.remove('lc-expanded'); }
+});
+
+/* ---- 主进程指令 ---- */
+ipcRenderer.on('lc-form', (_e, form) => setForm(form));
+ipcRenderer.on('lc-close', () => { window.close(); });
+/* 自检：显示 5 秒不透明红块，判断窗口是否真的在屏幕上绘制 */
+ipcRenderer.on('lc-selftest', () => {
+  body.classList.add('lc-selftest');
+  setTimeout(() => body.classList.remove('lc-selftest'), 5000);
+});
+
+/* 页面就绪后主动拉取当前形态，避免初始化推送早于监听 */
+ipcRenderer.send('lc-request');
+</script>
+</body>
+</html>

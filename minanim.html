@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>最小化过场</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body { -webkit-user-select: none; user-select: none; pointer-events: none; }
+  #stage {
+    position: absolute; inset: 0;
+    perspective: 900px;
+    perspective-origin: 50% 50%;
+    overflow: hidden;
+  }
+  #ghost {
+    position: absolute; left: 0; top: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: #111318 center / 100% 100% no-repeat;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    transform-origin: 50% 50%;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    opacity: 0;
+  }
+</style>
+</head>
+<body>
+  <div id="stage"><div id="ghost"></div></div>
+<script>
+  (function () {
+    var ghost = document.getElementById('ghost');
+    var startData = null;
+    var endData = null;
+    var running = false;
+    var doneTimer = null;
+
+    function reset() {
+      running = false;
+      if (doneTimer) { clearTimeout(doneTimer); doneTimer = null; }
+      var anims = ghost.getAnimations ? ghost.getAnimations() : [];
+      anims.forEach(function (a) { a.cancel(); });
+      ghost.style.transform = 'none';
+    }
+    function done() {
+      if (!running) { return; }
+      running = false;
+      if (doneTimer) { clearTimeout(doneTimer); doneTimer = null; }
+      ghost.style.opacity = '0';
+      if (window.electronAPI && window.electronAPI.minAnimDone) { window.electronAPI.minAnimDone(); }
+    }
+    function setup(d) {
+      if (!d || !d.thumb || !d.start) { return; }
+      reset();
+      startData = d;
+      ghost.style.left = d.start.x + 'px';
+      ghost.style.top = d.start.y + 'px';
+      ghost.style.width = d.start.w + 'px';
+      ghost.style.height = d.start.h + 'px';
+      ghost.style.opacity = '1';
+      ghost.style.backgroundImage = 'url("data:image/png;base64,' + d.thumb + '")';
+      if (endData) { fly(); }
+    }
+    function setEnd(d) {
+      if (!d || !d.end) { return; }
+      endData = d;
+      if (startData) { fly(); }
+    }
+    function fly() {
+      if (!startData || !endData || running) { return; }
+      running = true;
+      var s = startData.start, e = endData.end;
+      /* 缩放以元素中心为原点：要让最终左上角落在 e.x/e.y，
+         平移量必须补上“起点与终点尺寸差的一半”，否则会偏出去半个窗口 */
+      var dx = (e.x - s.x) - (s.w - e.w) / 2;
+      var dy = (e.y - s.y) - (s.h - e.h) / 2;
+      var sx = e.w / s.w, sy = e.h / s.h;
+      var midScale = 1 - (1 - Math.min(sx, sy)) * 0.55;
+      var anim = ghost.animate([
+        { transform: 'translate3d(0px, 0px, 0px) rotateX(0deg) scale(1, 1)', opacity: 1, offset: 0 },
+        { transform: 'translate3d(0px, 0px, 0px) rotateX(0deg) scale(1, 1)', opacity: 1, offset: 0.05 },
+        { transform: 'translate3d(' + (dx * 0.55) + 'px, ' + (dy * 0.55 - 18) + 'px, 0px) rotateX(10deg) scale(' + midScale + ', ' + midScale + ')', opacity: 0.95, offset: 0.6 },
+        { transform: 'translate3d(' + dx + 'px, ' + dy + 'px, 0px) rotateX(48deg) scale(' + Math.max(0.05, sx) + ', ' + Math.max(0.05, sy) + ')', opacity: 0.1, offset: 1 }
+      ], {
+        duration: 600,
+        easing: 'cubic-bezier(0.22, 0.82, 0.3, 1)',
+        fill: 'forwards'
+      });
+      anim.onfinish = done;
+      doneTimer = setTimeout(done, 1100); /* 兜底 */
+    }
+    if (window.electronAPI && window.electronAPI.onMinAnim) {
+      window.electronAPI.onMinAnim(setup);
+    }
+    if (window.electronAPI && window.electronAPI.onMinAnimEnd) {
+      window.electronAPI.onMinAnimEnd(setEnd);
+    }
+  })();
+</script>
+</body>
+</html>

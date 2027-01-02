@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>桌面小组件</title>
+<style>
+  /* 数字显示时钟专用字体：Quicksand 圆体（fon/round/ 下 5 个字重） */
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 300;
+    src: url('fon/round/Quicksand-Light.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 400;
+    src: url('fon/round/Quicksand-Regular.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 500;
+    src: url('fon/round/Quicksand-Medium.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 600;
+    src: url('fon/round/Quicksand-SemiBold.ttf') format('truetype');
+  }
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 700;
+    src: url('fon/round/Quicksand-Bold.ttf') format('truetype');
+  }
+  /* 桌面层小组件窗：右侧 3×4 网格上的卡片；窗口透明、壁纸透出，网格本身不可见。
+     网格尺寸/间距由主进程随配置下发（meta.cw/ch/gap），放大到最大铺满上沿到下沿。
+     卡片整窗穿透（点击直达桌面）；鼠标悬停到卡片上时降到 10% 不透明度，方便看清并点到桌面上的东西。 */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .wg-root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  /* 卡片：纯展示，不接管鼠标（整窗穿透）。opacity 悬停淡出由脚本加 .wg-hover 控制 */
+  .wg-item {
+    position: absolute;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    pointer-events: auto;
+    opacity: 1;
+    transition: opacity 0.18s ease;
+    overflow: hidden;
+  }
+  .wg-item * { pointer-events: none; }
+  .wg-item.wg-hover { opacity: 0.1; }
+
+  /* ---------- 作业小组件：深色半透明底 + 白字 ----------
+     桌面层窗贴在壁纸之上、常驻不消失：这里绝不能用 backdrop-filter 高斯模糊
+     （透明窗内的模糊要逐帧回读背后的桌面来重算，弱核显会被吃满 80%+ 显卡占用），
+     改用近不透明深色底保证可读性 */
+  .wg-item--hw {
+    background: rgba(22, 24, 30, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30);
+    color: #f2f4f8;
+    padding: 0.85em 0.95em 0.5em;
+    display: flex;
+    flex-direction: column;
+  }
+  .hw-head {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    padding-bottom: 0.5em;
+    margin-bottom: 0.52em;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    white-space: nowrap;
+  }
+  .hw-date { font-size: 1.02em; font-weight: 700; letter-spacing: 0.01em; }
+  .hw-week { font-size: 0.76em; font-weight: 600; color: rgba(255, 255, 255, 0.62); }
+  .hw-tag {
+    margin-left: auto;
+    padding: 0.14em 0.55em;
+    border: 1px solid rgba(143, 214, 189, 0.42);
+    border-radius: 999px;
+    color: #9fe3c9;
+    font-size: 0.61em;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .hw-body { flex: 1 1 auto; min-height: 0; position: relative; }
+  .hw-page {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+  }
+  .hw-page.is-on { opacity: 1; }
+  .hw-row { display: flex; gap: 0.55em; padding-bottom: 0.4em; line-height: 1.5; }
+  .hw-subj {
+    flex: 0 0 2.9em;
+    overflow: hidden;
+    color: #8fd6bd;
+    font-size: 0.92em;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  /* 同科续行隐藏科目名（保留占位，条目栏仍对齐） */
+  .hw-subj.hw-cont { visibility: hidden; }
+  .hw-text { flex: 1 1 auto; min-width: 0; color: #f2f4f8; word-break: break-word; }
+  .hw-idx { color: #9fe3c9; font-style: normal; margin-right: 0.22em; }
+  .hw-body.hw-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.9em;
+  }
+  .hw-measure {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    visibility: hidden;
+  }
+  .hw-foot {
+    flex: none;
+    height: 1.25em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    font-size: 0.8em;
+    color: rgba(255, 255, 255, 0.52);
+    letter-spacing: 0.06em;
+  }
+  .hw-dots { display: flex; align-items: center; justify-content: center; gap: 0.45em; width: 100%; }
+  .hw-dot {
+    width: 0.46em; height: 0.46em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.38);
+    overflow: hidden;
+    flex: none;
+    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s ease;
+  }
+  /* 分页珠只指示「当前第几页」（白色长条），不做持续填充动画：
+     桌面层窗常驻，任何无限循环动画都会让透明窗一直逐帧重绘 + DWM 整屏重合成，
+     弱核显设备上这就是显卡占用居高不下的直接原因 */
+  .hw-dot.is-on { width: 2.2em; background: #ffffff; }
+
+  /* ---------- 时钟小组件：深色半透明卡 + 模拟表盘 + 数字时间（同样不做模糊） ---------- */
+  .wg-item--clock {
+    background: rgba(18, 20, 26, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30);
+    color: #f4f6fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1em;
+    padding: 0.5em 0.8em;
+  }
+  .clk-face {
+    flex: 0 0 auto;
+    height: calc(100% - 0.3em);
+    aspect-ratio: 1 / 1;
+    max-width: 60%;
+  }
+  .clk-face svg { display: block; width: 100%; height: 100%; }
+  .clk-ring { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.6; }
+  .clk-tick { stroke: rgba(255, 255, 255, 0.30); stroke-width: 1.1; }
+  .clk-tick-major { stroke: rgba(255, 255, 255, 0.62); stroke-width: 2; }
+  .clk-hand { stroke: #ffffff; stroke-linecap: round; }
+  .clk-hour { stroke-width: 3.4; }
+  .clk-min { stroke-width: 2.2; }
+  .clk-pin { fill: #ffffff; }
+  .clk-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.18em;
+    min-width: 0;
+  }
+  .clk-time {
+    font-family: 'Quicksand', "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: var(--clk-fs, 2em);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .clk-date {
+    font-family: 'Quicksand', "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: calc(var(--clk-fs, 2em) * 0.36);
+    color: rgba(255, 255, 255, 0.55);
+    white-space: nowrap;
+  }
+
+  /* ---------- 极速模式（body.fx-fast）：常驻卡片保持静止 ----------
+     主界面关掉、程序在后台跑时，这块透明窗覆盖屏幕很大一片：
+     卡片淡出/翻页过渡都要整窗重合成。极速档下过渡全部关掉，只在内容真正变化时换一帧 */
+  body.fx-fast .wg-item,
+  body.fx-fast .hw-page,
+  body.fx-fast .hw-dot { transition: none !important; }
+</style>
+</head>
+<body>
+  <div class="wg-root" id="wgRoot"></div>
+<script>
+  (function () {
+    /* 网格尺寸由主进程下发（meta），默认值仅为兜底 */
+    var COLS = 3, ROWS = 4, CW = 116, CH = 116, G = 12;
+    var root = document.getElementById('wgRoot');
+    var widgets = [];
+    var hw = null;   /* 主界面推来的今日作业快照：{ date, week, groups:[{name,lines[]}] } */
+    var timers = []; /* 作业卡轮播/时钟刷新定时器：每次整体重绘前清掉，避免叠加 */
+    var hovered = null;
+    var lastPointer = null; /* 最近一次窗口内指针坐标：重绘后据此恢复悬停态 */
+    /* 极速模式：桌面常驻窗不做自动翻页（每次翻页都是一整块透明窗重新合成） */
+    var fastFx = false;
+    function applyFx(m) {
+      fastFx = (m === 'fast');
+      document.body.classList.toggle('fx-fast', fastFx);
+    }
+
+    function applyMeta(m) {
+      if (!m) { return; }
+      if (typeof m.cols === 'number' && m.cols > 0) { COLS = m.cols; }
+      if (typeof m.rows === 'number' && m.rows > 0) { ROWS = m.rows; }
+      if (typeof m.cw === 'number' && m.cw > 0) { CW = m.cw; }
+      if (typeof m.ch === 'number' && m.ch > 0) { CH = m.ch; }
+      if (typeof m.gap === 'number' && m.gap >= 0) { G = m.gap; }
+    }
+    function configOf(w) { return (w && w.config && typeof w.config === 'object') ? w.config : {}; }
+
+    /* ---------- 作业卡：按真实卡片高度把作业行分页，装不下且开启轮播时自动翻页 ---------- */
+    function buildHomework(el, w) {
+      el.classList.add('wg-item--hw');
+      var cfg = configOf(w);
+      var fs = Math.round(Number(cfg.fontSize) || 15);
+      el.style.fontSize = Math.min(28, Math.max(10, fs)) + 'px';
+      var carouselOn = cfg.carousel !== false;
+      var intervalSec = Math.min(60, Math.max(3, Math.round(Number(cfg.carouselInterval) || 6)));
+
+      var snap = hw || {};
+      var head = document.createElement('div');
+      head.className = 'hw-head';
+      var dateEl = document.createElement('span');
+      dateEl.className = 'hw-date';
+      dateEl.textContent = snap.date || '今日作业';
+      head.appendChild(dateEl);
+      if (snap.week) {
+        var weekEl = document.createElement('span');
+        weekEl.className = 'hw-week';
+        weekEl.textContent = snap.week;
+        head.appendChild(weekEl);
+      }
+      var tag = document.createElement('span');
+      tag.className = 'hw-tag';
+      tag.textContent = '作业';
+      head.appendChild(tag);
+
+      var body = document.createElement('div');
+      body.className = 'hw-body';
+      var foot = document.createElement('div');
+      foot.className = 'hw-foot';
+      el.appendChild(head);
+      el.appendChild(body);
+      el.appendChild(foot);
+
+      /* 行 = 科目名 + 一条作业；同科多条自动编号（与主界面展示规则一致） */
+      var rows = [];
+      (snap.groups || []).forEach(function (g) {
+        if (!g || !Array.isArray(g.lines)) { return; }
+        var multi = g.lines.length > 1;
+        g.lines.forEach(function (line, i) {
+          var row = document.createElement('div');
+          row.className = 'hw-row';
+          var subj = document.createElement('span');
+          subj.className = 'hw-subj' + (i ? ' hw-cont' : '');
+          subj.textContent = (g.name || '') + '：';
+          var text = document.createElement('span');
+          text.className = 'hw-text';
+          if (multi) {
+            var idx = document.createElement('i');
+            idx.className = 'hw-idx';
+            idx.textContent = (i + 1) + '.';
+            text.appendChild(idx);
+          }
+          text.appendChild(document.createTextNode(String(line)));
+          row.appendChild(subj);
+          row.appendChild(text);
+          rows.push(row);
+        });
+      });
+
+      if (!rows.length) {
+        body.classList.add('hw-empty');
+        body.textContent = '暂无作业';
+        return;
+      }
+
+      /* 先塞进隐藏测量层量每行高度：字体、换行都与最终显示完全一致 */
+      var measure = document.createElement('div');
+      measure.className = 'hw-measure';
+      rows.forEach(function (r) { measure.appendChild(r); });
+      body.appendChild(measure);
+      var availH = body.clientHeight;
+      if (!availH) { availH = Math.max(24, el.clientHeight * 0.7); }
+      var pages = [], cur = [], used = 0;
+      rows.forEach(function (r) {
+        var h = r.offsetHeight || 0;
+        if (cur.length && used + h > availH + 1) { pages.push(cur); cur = []; used = 0; }
+        cur.push(r);
+        used += h;
+      });
+      if (cur.length) { pages.push(cur); }
+      body.removeChild(measure);
+
+      var pageEls = [];
+      pages.forEach(function (pageRows, pi) {
+        var page = document.createElement('div');
+        page.className = 'hw-page' + (pi === 0 ? ' is-on' : '');
+        pageRows.forEach(function (r) { page.appendChild(r); });
+        body.appendChild(page);
+        pageEls.push(page);
+      });
+
+      if (pageEls.length > 1) {
+        /* 分页珠：只有「当前页」拉长高亮，不跑填充动画（见 .hw-dot 注释） */
+        var dotsBox = document.createElement('div');
+        dotsBox.className = 'hw-dots';
+        var dotEls = [];
+        pageEls.forEach(function (_, i) {
+          var dot = document.createElement('span');
+          dot.className = 'hw-dot' + (i === 0 ? ' is-on' : '');
+          dotsBox.appendChild(dot);
+          dotEls.push(dot);
+        });
+        foot.appendChild(dotsBox);
+        if (carouselOn) {
+          var at = 0;
+          timers.push(setInterval(function () {
+            /* 桌面层窗被别的窗口完全盖住 / 不可见时不翻页：
+               翻页会让整块透明窗重新合成，4K 弱核显上就是一次显卡尖峰 */
+            if (document.hidden || fastFx) { return; }
+            pageEls[at].classList.remove('is-on');
+            at = (at + 1) % pageEls.length;
+            pageEls[at].classList.add('is-on');
+            dotEls.forEach(function (dot, i) {
+              dot.classList.remove('is-on');
+              if (i === at) { dot.classList.add('is-on'); }
+            });
+          }, intervalSec * 1000));
+        }
+      }
+    }
+
+    /* ---------- 时钟卡：模拟表盘 + 数字时间。只有时针与分针 ----------
+       桌面卡片固定不显示秒针（不再读 config.seconds）：秒针要每秒重绘，
+       常驻透明窗上等于一直占着显卡，弱核显设备会直接卡顿 */
+    function buildClock(el, w) {
+      el.classList.add('wg-item--clock');
+      var NS = 'http://www.w3.org/2000/svg';
+      var face = document.createElement('div');
+      face.className = 'clk-face';
+      var svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      svg.setAttribute('class', 'clk-svg');
+      var ring = document.createElementNS(NS, 'circle');
+      ring.setAttribute('cx', '50'); ring.setAttribute('cy', '50'); ring.setAttribute('r', '46');
+      ring.setAttribute('class', 'clk-ring');
+      svg.appendChild(ring);
+      for (var i = 0; i < 12; i++) {
+        var a = i * Math.PI / 6;
+        var tick = document.createElementNS(NS, 'line');
+        tick.setAttribute('x1', (50 + 40 * Math.sin(a)).toFixed(2));
+        tick.setAttribute('y1', (50 - 40 * Math.cos(a)).toFixed(2));
+        tick.setAttribute('x2', (50 + 45 * Math.sin(a)).toFixed(2));
+        tick.setAttribute('y2', (50 - 45 * Math.cos(a)).toFixed(2));
+        tick.setAttribute('class', i % 3 === 0 ? 'clk-tick clk-tick-major' : 'clk-tick');
+        svg.appendChild(tick);
+      }
+      function hand(cls, y2, clsStroke) {
+        var l = document.createElementNS(NS, 'line');
+        l.setAttribute('x1', '50'); l.setAttribute('y1', '50');
+        l.setAttribute('x2', '50'); l.setAttribute('y2', String(y2));
+        l.setAttribute('class', cls);
+        svg.appendChild(l);
+        return l;
+      }
+      var hHand = hand('clk-hand clk-hour', 27);
+      var mHand = hand('clk-hand clk-min', 16);
+      var pin = document.createElementNS(NS, 'circle');
+      pin.setAttribute('cx', '50'); pin.setAttribute('cy', '50'); pin.setAttribute('r', '3');
+      pin.setAttribute('class', 'clk-pin');
+      svg.appendChild(pin);
+      face.appendChild(svg);
+
+      var text = document.createElement('div');
+      text.className = 'clk-text';
+      var timeEl = document.createElement('b');
+      timeEl.className = 'clk-time';
+      var dateEl = document.createElement('span');
+      dateEl.className = 'clk-date';
+      text.appendChild(timeEl);
+      text.appendChild(dateEl);
+      el.appendChild(face);
+      el.appendChild(text);
+
+      /* 卡片很窄时只留表盘，避免数字挤成一团 */
+      if (el.clientWidth < 210) { text.style.display = 'none'; }
+      var fs = Math.max(13, Math.min(el.clientHeight * 0.30, el.clientWidth * 0.13));
+      el.style.setProperty('--clk-fs', Math.round(fs) + 'px');
+
+      var WK = ['日', '一', '二', '三', '四', '五', '六'];
+      function pad2(n) { return n < 10 ? '0' + n : String(n); }
+      var lastText = '';
+      function update() {
+        var d = new Date();
+        var hh = d.getHours(), mm = d.getMinutes();
+        var degH = (hh % 12) * 30 + mm * 0.5;
+        var degM = mm * 6;
+        hHand.setAttribute('transform', 'rotate(' + degH.toFixed(2) + ' 50 50)');
+        mHand.setAttribute('transform', 'rotate(' + degM.toFixed(2) + ' 50 50)');
+        /* 文本没变就不写 DOM：避免白白触发一次卡片重绘 */
+        var t = pad2(hh) + ':' + pad2(mm) + '|' + (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WK[d.getDay()];
+        if (t === lastText) { return; }
+        lastText = t;
+        timeEl.textContent = pad2(hh) + ':' + pad2(mm);
+        dateEl.textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WK[d.getDay()];
+      }
+      update();
+      /* 没有秒针，整张卡每分钟只需刷新一次（对齐到整分，跨分钟不会慢半拍）。
+         用单次定时器接力，并把旧 id 从 timers 里摘掉，避免越积越多 */
+      var tickId = 0;
+      function scheduleTick() {
+        var now = Date.now();
+        var wait = 60000 - (now % 60000);
+        tickId = setTimeout(function () {
+          var i = timers.indexOf(tickId);
+          if (i >= 0) { timers.splice(i, 1); }
+          update();
+          scheduleTick();
+        }, wait);
+        timers.push(tickId);
+      }
+      scheduleTick();
+    }
+
+    /* 悬停卡片降到 10% 不透明度：forward 态下窗口仍能收到鼠标移动事件 */
+    function setHover(el) {
+      if (hovered === el) { return; }
+      if (hovered) { hovered.classList.remove('wg-hover'); }
+      hovered = el;
+      if (el) { el.classList.add('wg-hover'); }
+    }
+    function hoverAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      setHover(el && el.closest ? el.closest('.wg-item') : null);
+    }
+    /* 鼠标移动合并到每帧一次：pointermove 与 mousemove 会各来一发，
+       逐发跑 elementFromPoint（强制样式/布局回算）在整块透明窗上很浪费 */
+    var hoverRaf = 0;
+    var hoverAtPt = null;
+    var hoverPtLast = '';
+    function trackHover(e) {
+      lastPointer = { x: e.clientX, y: e.clientY };
+      hoverAtPt = { x: e.clientX, y: e.clientY };
+      if (hoverRaf) { return; }
+      hoverRaf = requestAnimationFrame(function () {
+        hoverRaf = 0;
+        if (!hoverAtPt) { return; }
+        var key = Math.round(hoverAtPt.x) + ':' + Math.round(hoverAtPt.y);
+        if (key === hoverPtLast) { return; }
+        hoverPtLast = key;
+        hoverAt(hoverAtPt.x, hoverAtPt.y);
+      });
+    }
+    window.addEventListener('mousemove', trackHover);
+    window.addEventListener('pointermove', trackHover);
+    /* 挂进 Progman 后 Windows 不再把鼠标移动送给子窗：改用主进程转发的「窗口内坐标」做悬停 */
+    if (window.electronAPI && window.electronAPI.onLayerPointer) {
+      window.electronAPI.onLayerPointer(function (p) {
+        lastPointer = p || null;
+        if (!p) { hoverPtLast = ''; setHover(null); return; }
+        var key = Math.round(p.x) + ':' + Math.round(p.y);
+        if (key === hoverPtLast) { return; } /* 光标没动就别再算一遍命中 */
+        hoverPtLast = key;
+        hoverAt(p.x, p.y);
+      });
+    }
+    document.addEventListener('mouseleave', function () { lastPointer = null; setHover(null); });
+    window.addEventListener('blur', function () { setHover(null); });
+
+    /* 按「设计几何」(meta) 铺网格，但以窗口实际视口为最终边界：
+       正常情况窗口就是按这套几何设置的，缩放比 k=1；
+       若任务栏显隐/改缩放/改分辨率后窗口尺寸与 meta 短暂不同步（内容比视口大），
+       就等比缩到视口内并保持右对齐 —— 保证最右列、最底行的小组件不会被窗口边缘裁掉。 */
+    function render() {
+      timers.forEach(function (t) { clearInterval(t); });
+      timers = [];
+      var W = root.clientWidth || window.innerWidth;
+      var H = root.clientHeight || window.innerHeight;
+      if (!W || !H) { return; }
+      var gw = COLS * CW + (COLS - 1) * G;
+      var gh = ROWS * CH + (ROWS - 1) * G;
+      var k = Math.min(1, W / gw, H / gh);
+      var ox = Math.max(0, W - gw * k); /* 网格右沿贴窗口右沿，多余宽度留在左侧 */
+      root.textContent = '';
+      hovered = null;
+      widgets.forEach(function (w) {
+        if (!w) { return; }
+        var d = document.createElement('div');
+        d.className = 'wg-item' + (w.type === 'homework' ? ' wg-item--hw' : w.type === 'clock' ? ' wg-item--clock' : '');
+        d.setAttribute('data-id', w.id || '');
+        d.style.left = (ox + w.col * (CW + G) * k) + 'px';
+        d.style.top = (w.row * (CH + G) * k) + 'px';
+        d.style.width = ((w.w * CW + (w.w - 1) * G) * k) + 'px';
+        d.style.height = ((w.h * CH + (w.h - 1) * G) * k) + 'px';
+        root.appendChild(d);
+        if (w.type === 'homework') { buildHomework(d, w); }
+        else if (w.type === 'clock') { buildClock(d, w); }
+      });
+      /* 重建 DOM 后鼠标可能仍停在原处：按最后坐标恢复悬停淡出，不必等鼠标再动 */
+      hoverPtLast = '';
+      if (lastPointer) { hoverAt(lastPointer.x, lastPointer.y); }
+    }
+
+    function update(payload) {
+      if (!payload) { return; }
+      if (Array.isArray(payload.widgets)) { widgets = payload.widgets; }
+      if (payload.meta) { applyMeta(payload.meta); }
+      if (payload.homework) { hw = payload.homework; }
+      render();
+    }
+
+    /* 窗口被主进程重设大小（任务栏显隐/改缩放/改分辨率）时重排：
+       resize 可能连续来一串（任务栏在底边反复探出/收回），合并成一次整页重排，
+       否则每次都是一遍「清空 DOM → 重建 12 张卡 → 重新分页测量」，透明窗整块重新合成 */
+    var resizeTimer = 0;
+    window.addEventListener('resize', function () {
+      if (resizeTimer) { return; }
+      resizeTimer = setTimeout(function () { resizeTimer = 0; render(); }, 120);
+    });
+
+    if (window.electronAPI && window.electronAPI.widgetsGet) {
+      window.electronAPI.widgetsGet().then(update, function () {});
+    }
+    if (window.electronAPI && window.electronAPI.onWidgets) {
+      window.electronAPI.onWidgets(update);
+    }
+    /* 渲染模式：极速档下卡片不做过渡、作业卡不自动翻页（后台运行时画面保持静止） */
+    if (window.electronAPI && window.electronAPI.fxGetMode) {
+      window.electronAPI.fxGetMode().then(applyFx, function () {});
+    }
+    if (window.electronAPI && window.electronAPI.onFxMode) {
+      window.electronAPI.onFxMode(applyFx);
+    }
+    /* 作业快照：主界面可能比桌面窗晚加载，所以启动时自取一次，之后跟随推送实时刷新 */
+    if (window.electronAPI && window.electronAPI.hwGet) {
+      window.electronAPI.hwGet().then(function (data) { if (data) { hw = data; render(); } }, function () {});
+    }
+    if (window.electronAPI && window.electronAPI.onHwSnapshot) {
+      window.electronAPI.onHwSnapshot(function (data) { if (data) { hw = data; render(); } });
+    }
+  })();
+</script>
+</body>
+</html>

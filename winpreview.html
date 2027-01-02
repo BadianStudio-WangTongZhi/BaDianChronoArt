@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>窗口预览</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wp-card {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 14px;
+    background: rgba(22, 24, 30, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.10);
+    color: #f5f7fb;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.34, 1.3, 0.64, 1);
+  }
+  .wp-card.show { opacity: 1; transform: none; }
+  /* 截图区：小窗口（最小化前快照）等比完整显示，不裁切 */
+  .wp-shot {
+    position: absolute; left: 8px; right: 8px; top: 8px; bottom: 36px;
+    border-radius: 9px;
+    background: #090b0f;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .wp-shot img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+  .wp-shot .wp-big {
+    width: 64px; height: 64px; object-fit: contain;
+    opacity: 0.88;
+  }
+  .wp-empty {
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 12px;
+  }
+  .wp-foot {
+    position: absolute; left: 11px; right: 9px; bottom: 7px;
+    display: flex; align-items: center; gap: 8px;
+    height: 22px;
+  }
+  .wp-title {
+    flex: 1 1 auto; min-width: 0;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 12px; font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+  }
+  /* 右下角应用图标（用户要求的样式） */
+  .wp-app {
+    flex: none; width: 20px; height: 20px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.10);
+    object-fit: contain;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  }
+</style>
+</head>
+<body>
+  <div class="wp-card" id="wpCard">
+    <div class="wp-shot" id="wpShot"></div>
+    <div class="wp-foot">
+      <span class="wp-title" id="wpTitle"></span>
+      <img class="wp-app" id="wpApp" alt="" draggable="false">
+    </div>
+  </div>
+<script>
+  (function () {
+    var card = document.getElementById('wpCard');
+    var shot = document.getElementById('wpShot');
+    var titleEl = document.getElementById('wpTitle');
+    var appEl = document.getElementById('wpApp');
+    function apply(d) {
+      d = d || {};
+      shot.textContent = '';
+      if (d.thumb) {
+        var im = document.createElement('img');
+        im.src = 'data:image/png;base64,' + d.thumb;
+        im.alt = '';
+        im.draggable = false;
+        shot.appendChild(im);
+      } else if (d.icon) {
+        var big = document.createElement('img');
+        big.className = 'wp-big';
+        big.src = 'data:image/png;base64,' + d.icon;
+        big.alt = '';
+        big.draggable = false;
+        shot.appendChild(big);
+      } else {
+        var empty = document.createElement('span');
+        empty.className = 'wp-empty';
+        empty.textContent = '无可用预览';
+        shot.appendChild(empty);
+      }
+      titleEl.textContent = d.title || d.app || '窗口';
+      titleEl.title = '';
+      if (d.icon) {
+        appEl.src = 'data:image/png;base64,' + d.icon;
+        appEl.style.display = '';
+      } else {
+        appEl.removeAttribute('src');
+        appEl.style.display = 'none';
+      }
+      card.classList.remove('show');
+      void card.offsetWidth;
+      requestAnimationFrame(function () { card.classList.add('show'); });
+    }
+    if (window.electronAPI && window.electronAPI.onDockPreview) {
+      window.electronAPI.onDockPreview(apply);
+    }
+  })();
+</script>
+</body>
+</html>

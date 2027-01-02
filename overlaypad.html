@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>通知层</title>
+<!-- 复用主界面样式表拿到同款的圆角/字号/进度条；配色与背景按桌面场景单独覆盖（见下方 style） -->
+<link rel="stylesheet" href="css/app.css">
+<style>
+  /* 整窗透明：这层只是浮在屏幕上的画布，内容之外全部透出下面的窗口/桌面 */
+  html, body { background: transparent !important; }
+  /* 桌面通知层不用高斯模糊：透明窗里的 backdrop-filter 在 Windows 上不可靠，还额外吃显卡。
+     改成半透明纯色底（能隐约看到背后内容），稳定省电优先 */
+  #toastRoot .toast {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(250, 250, 252, 0.8);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    color: rgba(20, 18, 14, 0.95);
+  }
+  /* 跟随 Windows 主题：深色系统用深色卡片，浅色系统用浅色卡片，避免与桌面割裂 */
+  body.win-dark #toastRoot .toast {
+    background: rgba(24, 26, 32, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    color: #f2f4f8;
+  }
+  /* 定时关机倒计时胶囊长期驻留：整窗点击穿透，鼠标碰到时降到 10% 不透明度 */
+  .sd-cap {
+    transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.18s ease;
+  }
+  .sd-cap.peek { opacity: 0.1 !important; }
+</style>
+</head>
+<body>
+<div id="toastRoot"></div>
+<script>
+(function () {
+  var root = document.getElementById('toastRoot');
+  var capEl = null;      /* 定时关机倒计时胶囊（长期驻留，不参与普通通知的裁剪） */
+  var capTotal = 1;      /* 胶囊起始总秒数：进度条按剩余/总比例收缩 */
+  var MAX_TOASTS = 4;    /* 与程序内一致的防重叠上限 */
+
+  /* 搭配 Windows 主题（Electron 的 prefers-color-scheme 直接跟随系统设置） */
+  var darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    document.body.classList.toggle('win-dark', !!(darkMq && darkMq.matches));
+  }
+  applyTheme();
+  if (darkMq && darkMq.addEventListener) { darkMq.addEventListener('change', applyTheme); }
+
+  /* 字号/行距系数跟随主界面设置，其余配色交给 Windows 主题 */
+  function applyLook(m) {
+    if (!m) { return; }
+    var de = document.documentElement;
+    if (m.fsz) { de.style.setProperty('--fsz', String(m.fsz)); }
+    if (m.lhs) { de.style.setProperty('--lhs', String(m.lhs)); }
+  }
+
+  function idleIfEmpty() {
+    if (capEl || root.children.length) { return; }
+    if (window.electronAPI && window.electronAPI.overlayIdle) { window.electronAPI.overlayIdle(); }
+  }
+
+  function trimToasts() {
+    var list = [];
+    for (var i = 0; i < root.children.length; i++) {
+      if (root.children[i] !== capEl) { list.push(root.children[i]); }
+    }
+    while (list.length > MAX_TOASTS) {
+      var old = list.shift();
+      if (old.parentNode) { old.remove(); }
+    }
+  }
+
+  function showToast(m) {
+    applyLook(m);
+    var life = Math.max(1, Number(m.life) || 6);
+
+    var el = document.createElement('div');
+    el.className = 'toast';
+
+    var titleEl = document.createElement('div');
+    titleEl.className = 'toast-title';
+    titleEl.textContent = m.title || '通知';
+
+    var bodyEl = document.createElement('div');
+    bodyEl.className = 'toast-body';
+    bodyEl.textContent = m.body || '';
+
+    var bar = document.createElement('div');
+    bar.className = 'toast-bar';
+
+    el.appendChild(titleEl);
+    el.appendChild(bodyEl);
+    el.appendChild(bar);
+    root.appendChild(el);
+    trimToasts();
+
+    /* 双 rAF：先让初始状态渲染，再播滑入动画和进度条（与程序内同款节奏） */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        el.classList.add('in');
+        bar.style.transition = 'transform ' + life + 's linear';
+        bar.style.transform = 'scaleX(0)';
+      });
+    });
+
+    setTimeout(function () { el.classList.add('bye'); }, life * 1000);
+    setTimeout(function () {
+      if (el.parentNode) { el.remove(); }
+      idleIfEmpty();
+    }, life * 1000 + 700);
+  }
+
+  /* 剩余时间文案：与主界面 sdFmtRemain 完全一致 */
+  function fmtRemain(sec) {
+    sec = Math.max(0, Math.round(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    if (m > 0) { return m + ' 分' + (s > 0 ? ' ' + s + ' 秒' : ''); }
+    return s + ' 秒';
+  }
+
+  function capPaint(remain) {
+    if (!capEl) { return; }
+    var num = capEl.querySelector('.sd-cap-time');
+    if (num) { num.textContent = fmtRemain(remain); }
+    var bar = capEl.querySelector('.toast-bar');
+    if (bar) {
+      var r = Math.max(0, Math.min(1, remain / capTotal));
+      bar.style.transform = 'scaleX(' + r.toFixed(4) + ')';
+    }
+  }
+
+  function capShow(m) {
+    applyLook(m);
+    capTotal = Math.max(1, Number(m.total) || 1);
+    var remain = Math.max(0, Number(m.remain) || capTotal);
+    if (!capEl) {
+      var el = document.createElement('div');
+      el.className = 'toast sd-cap';
+
+      var titleEl = document.createElement('div');
+      titleEl.className = 'toast-title';
+      titleEl.textContent = '定时关机';
+
+      var bodyEl = document.createElement('div');
+      bodyEl.className = 'toast-body';
+      bodyEl.innerHTML = '还有 <span class="sd-cap-time">--</span>关机';
+
+      var bar = document.createElement('div');
+      bar.className = 'toast-bar';
+
+      el.appendChild(titleEl);
+      el.appendChild(bodyEl);
+      el.appendChild(bar);
+      root.appendChild(el);
+
+      bar.style.transition = 'transform 1s linear';
+      bar.style.transform = 'scaleX(1)';
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { el.classList.add('in'); });
+      });
+      capEl = el;
+    }
+    capPaint(remain);
+  }
+
+  function capHide() {
+    if (!capEl) { return; }
+    var el = capEl;
+    capEl = null;
+    el.classList.remove('peek');
+    if (el.parentNode) { el.remove(); }
+    idleIfEmpty();
+  }
+
+  /* 鼠标悬停判定由主进程按屏幕光标推送窗口内坐标（整窗点击穿透时页面收不到鼠标事件） */
+  function pointer(x, y) {
+    if (!capEl) { return; }
+    var r = capEl.getBoundingClientRect();
+    var inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    capEl.classList.toggle('peek', inside);
+  }
+
+  if (window.electronAPI && window.electronAPI.onOverlayMsg) {
+    window.electronAPI.onOverlayMsg(function (m) {
+      if (!m) { return; }
+      if (m.type === 'toast') { showToast(m); return; }
+      if (m.type === 'pointer') { pointer(m.x, m.y); return; }
+      if (m.type !== 'cap') { return; }
+      if (m.op === 'show') { capShow(m); }
+      else if (m.op === 'update') { capPaint(Number(m.remain) || 0); }
+      else if (m.op === 'hide') { capHide(); }
+    });
+  }
+})();
+</script>
+</body>
+</html>

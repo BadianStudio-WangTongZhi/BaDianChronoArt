@@ -1,0 +1,1974 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<title>八点艺术时钟</title>
+  <link rel="stylesheet" href="css/app.css?v=20270101a">
+
+</head>
+<body class="boot">
+  <!-- 启动图已改由主进程原生窗口（img/first.png）全程展示，页面本身保持黑屏直到主界面就绪 -->
+  <div id="testBadge"></div>
+  <div class="btn-cluster cluster-left">
+    <button class="exit-btn" id="btnExit" type="button"><i class="bico ico-power"></i><span class="eb-t">关闭</span></button>
+    <button class="exit-btn" id="btnBack" type="button" hidden><i class="bico ico-back"></i><span class="eb-t">返回</span></button>
+    <button class="exit-btn" id="btnHome" type="button" hidden><i class="bico ico-home"></i><span class="eb-t">主界面</span></button>
+    <button class="exit-btn" id="btnFs"   type="button"><i class="bico ico-reduce"></i><span class="eb-t" id="fsTxt">最小化</span></button>
+    <button class="exit-btn" id="btnImm"  type="button"><i class="bico ico-dark"></i><span class="eb-t" id="immTxt">沉浸</span></button>
+    <button class="exit-btn" id="btnExam" type="button"><i class="bico ico-exam"></i><span class="eb-t">考试</span></button>
+  </div>
+  <div class="btn-cluster cluster-right">
+    <button class="exit-btn" id="btnExit2" type="button"><i class="bico ico-power"></i><span class="eb-t">关闭</span></button>
+  </div>
+
+  <!-- 主界面底部 Dock：复用桌面 DeskPad 的 Dock（无「时钟」、无「收缩」） -->
+  <div id="dock">
+    <div class="desk-dock">
+      <div class="desk-apps" id="mainDockApps"></div>
+    </div>
+  </div>
+
+  <div class="countdown-wrap" id="countdownWrap">
+    <div class="countdown-text" id="cdText">0小时00分00秒</div>
+    <div class="countdown-bar-wrap">
+      <div class="countdown-bar" id="cdBar"></div>
+    </div>
+  </div>
+
+  <!-- 个性化「字体大小与间距」全屏预览：左绿=作业展示预览，右黑=考试展示预览 -->
+  <div id="fontScreen">
+    <div class="fs-pane fs-pane-hw">
+      <div class="hw-wrap">
+        <div class="hw-title" id="fsHwTitle"></div>
+        <div class="hw-body" id="fsHwBody"></div>
+      </div>
+    </div>
+    <div class="fs-pane fs-pane-exam">
+      <div class="fs-exam-info">
+        <div class="title">数学考试</div>
+        <div class="time-line">5：20-8：00</div>
+        <div class="paper-line">试卷共8页，共23大题</div>
+      </div>
+      <div class="fs-exam-remain" id="fsExamRemain"></div>
+    </div>
+
+    <!-- 底部调节滑杆：字体大小（上）/ 行间距（下），各 5 档，默认第 3 档（最中间） -->
+    <div id="fsSliders">
+      <div class="fs-slider">
+        <div class="fs-slider-label">字体大小</div>
+        <div class="fs-slider-card">
+          <div class="fs-level" id="fsSizeLevel">标准</div>
+          <div class="fs-track-row">
+            <span class="fs-end fs-end-sm">A</span>
+            <div class="fs-track" id="fsSizeTrack">
+              <div class="fs-fill" id="fsSizeFill"></div>
+              <span class="fs-dot" style="left:25%"></span>
+              <span class="fs-dot" style="left:50%"></span>
+              <span class="fs-dot" style="left:75%"></span>
+              <span class="fs-knob" id="fsSizeKnob"></span>
+            </div>
+            <span class="fs-end fs-end-lg">A</span>
+          </div>
+        </div>
+      </div>
+      <div class="fs-slider">
+        <div class="fs-slider-label">行间距</div>
+        <div class="fs-slider-card">
+          <div class="fs-level" id="fsLineLevel">标准</div>
+          <div class="fs-track-row">
+            <span class="fs-end fs-end-sm fs-end-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="2.2" rx="1.1" fill="currentColor"/><rect x="3" y="13.6" width="18" height="2.2" rx="1.1" fill="currentColor"/></svg></span>
+            <div class="fs-track" id="fsLineTrack">
+              <div class="fs-fill" id="fsLineFill"></div>
+              <span class="fs-dot" style="left:25%"></span>
+              <span class="fs-dot" style="left:50%"></span>
+              <span class="fs-dot" style="left:75%"></span>
+              <span class="fs-knob" id="fsLineKnob"></span>
+            </div>
+            <span class="fs-end fs-end-lg fs-end-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.4" width="18" height="2.2" rx="1.1" fill="currentColor"/><rect x="3" y="17.4" width="18" height="2.2" rx="1.1" fill="currentColor"/></svg></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右上角预览弹窗：固定停在 80% 进度，用于预览字号/行距对弹窗的影响 -->
+    <div id="fsToastRoot">
+      <div class="toast in" id="fsToast">
+        <div class="toast-title" id="fsToastTitle">八点艺术时钟</div>
+        <div class="toast-body" id="fsToastBody">想要调节文本大小和行间距吗？请试着拉动下面两个滑杆。</div>
+        <div class="toast-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主界面上滑呼出的启动台（macOS Launchpad 风格：搜索栏 + 应用网格 + 底部 DeskPad 复刻 Dock） -->
+  <div id="aboutSheet" role="dialog" aria-modal="true" aria-label="启动台" hidden>
+    <button class="about-x" id="aboutX" type="button" aria-label="关闭启动台"><i class="bico ico-cancel"></i></button>
+
+    <!-- 顶部搜索栏：居中胶囊搜索框（无多余按钮） -->
+    <div class="lp-bar">
+      <div class="lp-searchbox">
+        <img class="lp-mag" src="img/icon/svg/ic_public_search.svg" alt="" draggable="false">
+        <input class="lp-input" id="lpSearch" type="text" placeholder="搜索" maxlength="20" autocomplete="off" aria-label="搜索应用" aria-controls="lpGrid">
+      </div>
+    </div>
+
+    <!-- 中部：应用图标网格 -->
+    <div class="lp-grid" id="lpGrid" role="group" aria-label="应用">
+      <button class="app-tile lp-tile" id="appDb" type="button" style="--g1:#FF9F45;--g2:#D96C1F">
+        <span class="app-ico"><img src="img/icon/svg/ic_public_sound.svg" alt="" draggable="false"></span>
+        <span class="app-name">响度计</span>
+      </button>
+      <button class="app-tile lp-tile" id="appImp" type="button" style="--g1:#FF6B6B;--g2:#D64545">
+        <span class="app-ico"><img src="img/icon/svg/ic_public_calendar_filled.svg" alt="" draggable="false"></span>
+        <span class="app-name">重要日</span>
+      </button>
+      <!-- 文件夹磁贴：仿 macOS Launchpad 的半透明圆角块，内部微缩图标由脚本按应用图标生成 -->
+      <button class="lp-folder" id="lpFolderSet" type="button" data-folder="set" aria-label="设置">
+        <span class="lp-folder-ico"></span>
+        <span class="app-name">设置</span>
+      </button>
+      <button class="lp-folder" id="lpFolderAuto" type="button" data-folder="auto" aria-label="自动化">
+        <span class="lp-folder-ico"></span>
+        <span class="app-name">自动化</span>
+      </button>
+      <button class="lp-folder" id="lpFolderCtl" type="button" data-folder="ctl" aria-label="控制">
+        <span class="lp-folder-ico"></span>
+        <span class="app-name">控制</span>
+      </button>
+    </div>
+
+    <!-- 文件夹展开层：点击文件夹后覆盖启动台，苹果 Launchpad 风格 -->
+    <div class="lp-folder-view" id="lpFolderView" hidden>
+      <div class="lp-folder-panel" id="lpFolderPanel">
+        <div class="lp-folder-grid" id="lpGridSet" hidden>
+          <button class="app-tile lp-tile" id="appA11y" type="button" style="--g1:#35B891;--g2:#1D7F63">
+            <span class="app-ico"><img src="img/icon/svg/ic_public_a11y.svg" alt="" draggable="false"><span class="app-dot" id="a11yDot"></span></span>
+            <span class="app-name">无障碍</span>
+          </button>
+          <button class="app-tile lp-tile" id="appIndiv" type="button" style="--g1:#EC6FC0;--g2:#B9458F">
+            <span class="app-ico"><img src="img/icon/svg/ic_public_themes_filled.svg" alt="" draggable="false"></span>
+            <span class="app-name">个性化</span>
+          </button>
+          <button class="app-tile lp-tile" id="appMore" type="button" style="--g1:#6FA8EC;--g2:#3F6FC0">
+            <span class="app-ico"><img src="img/icon/svg/ic_public_detail.svg" alt="" draggable="false"></span>
+            <span class="app-name">关于</span>
+          </button>
+        </div>
+        <div class="lp-folder-grid" id="lpGridAuto" hidden>
+          <button class="app-tile lp-tile" id="appPlan" type="button" style="--g1:#4C9BFF;--g2:#2263C8">
+            <span class="app-ico"><img src="img/icon/svg/ic_public_time_filled.svg" alt="" draggable="false"><span class="app-dot" id="planDot"></span></span>
+            <span class="app-name">计划</span>
+          </button>
+          <button class="app-tile lp-tile" id="appNap" type="button" style="--g1:#A98BFF;--g2:#6C4BD8">
+            <span class="app-ico"><img src="img/icon/svg/ic_public_donotdisturb.svg" alt="" draggable="false"><span class="app-dot" id="napDot"></span></span>
+            <span class="app-name">午睡</span>
+          </button>
+          <button class="app-tile lp-tile" id="appSd" type="button" style="--g1:#FF8A65;--g2:#D84315">
+            <span class="app-ico"><img src="img/icon/svg/ic_power_off.svg" alt="" draggable="false"><span class="app-dot" id="sdDot"></span></span>
+            <span class="app-name">定时关机</span>
+          </button>
+        </div>
+        <div class="lp-folder-grid" id="lpGridCtl" hidden>
+          <button class="app-tile lp-tile" id="appOff" type="button" style="--g1:#22C3B0;--g2:#178A7C">
+            <span class="app-ico"><img src="img/icon/svg/ic_device_smartscreen.svg" alt="" draggable="false"></span>
+            <span class="app-name">关屏</span>
+          </button>
+          <button class="app-tile lp-tile" id="appLock" type="button" style="--g1:#8A93A6;--g2:#5B6474">
+            <span class="app-ico"><img src="img/icon/svg/ic_public_lock_filled.svg" alt="" draggable="false"></span>
+            <span class="app-name">锁定</span>
+          </button>
+        </div>
+      </div>
+      <div class="lp-folder-title" id="lpFolderTitle"></div>
+    </div>
+
+    <!-- 分页指示 -->
+    <div class="lp-dots"><span class="on"></span><span></span></div>
+
+    <!-- 底部：复用桌面 DeskPad 的 Dock（无「时钟」、无「收缩」） -->
+    <div class="lp-dock" id="lpDock">
+      <div class="desk-dock">
+        <div class="desk-apps" id="lpDockApps"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主界面向下滑呼出的小组件窗口（与菜单同框、无标题、无二级；底部仅关闭/主界面按钮） -->
+  <div id="widgetSheet" hidden>
+    <div class="wdg-wrap">
+      <!-- 上半部分：大日期(1/4) + 日历(3/8) + 历史上的今天(3/8) -->
+      <div class="wdg-top">
+        <div class="wdg-date">
+          <div class="wdg-date-num" id="wdgDateNum">--</div>
+          <div class="wdg-date-sub"><span id="wdgDateYm"></span><i></i><span id="wdgDateWeek"></span></div>
+        </div>
+        <div class="wdg-cal">
+          <div class="cal-card wdg-card">
+            <div class="cal-week">
+              <div class="cal-wk">日</div><div class="cal-wk">一</div><div class="cal-wk">二</div>
+              <div class="cal-wk">三</div><div class="cal-wk">四</div><div class="cal-wk">五</div>
+              <div class="cal-wk">六</div>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+        </div>
+        <div class="wdg-hist wdg-card">
+          <div class="hist-head">
+            <span class="hist-date" id="histDate"></span>
+            <button class="hist-edit" id="impEditBtn" type="button" title="编辑重要日"><img src="img/icon/svg/ic_public_edit.svg" alt="" draggable="false"></button>
+            <span class="hist-badge">重要日</span>
+          </div>
+          <div class="hist-empty" id="histEmpty">暂无重要日</div>
+          <div class="hist-pager" id="histPager" hidden></div>
+          <div class="hist-dots" id="histDots" hidden></div>
+        </div>
+      </div>
+      <!-- 下半部分：预留 -->
+      <div class="wdg-bottom"></div>
+    </div>
+  </div>
+
+  <!-- 手势跟手预览胶囊：拖动时露出的小胶囊提示，并非真实容器；松手后才展开对应窗口 -->
+  <div class="peek peek-hw" id="peekHw" aria-hidden="true">
+    <span class="peek-vtext">作业</span>
+    <img class="peek-arrow" src="img/icon/svg/ic_public_arrow_right.svg" alt="" draggable="false">
+  </div>
+  <div class="peek peek-nb" id="peekNb" aria-hidden="true">
+    <span class="peek-vtext">小黑板</span>
+  </div>
+  <div class="peek peek-hbar" id="peekUp" aria-hidden="true">
+    <span>菜单</span>
+    <img class="peek-arrow" src="img/icon/svg/ic_public_arrow_up_0.svg" alt="" draggable="false">
+  </div>
+  <div class="peek peek-hbar" id="peekDown" aria-hidden="true">
+    <span>小组件</span>
+    <img class="peek-arrow peek-arrow-down" src="img/icon/svg/ic_public_arrow_up_0.svg" alt="" draggable="false">
+  </div>
+
+  <!-- 主界面向右滑呼出的左侧绿色抽屉（实色 #12281C，内容待扩展） -->
+  <div id="drawerShade" hidden></div>
+  <div id="drawerSheet" hidden>
+    <div class="hw-wrap">
+      <div class="hw-title" id="hwTitle">--</div>
+      <div class="hw-body" id="hwBody"></div>
+      <!-- 全屏展示翻页条：分栏后一页仍装不下时，底部居中显示「← n / m →」 -->
+      <div class="hw-pager" id="hwPager" hidden>
+        <button class="hw-pg-ib" id="hwPagePrev" type="button" title="上一页"><i class="bico ico-arrow-r ico-flip"></i></button>
+        <span class="hw-pg-txt" id="hwPageText">1 / 1</span>
+        <button class="hw-pg-ib" id="hwPageNext" type="button" title="下一页"><i class="bico ico-arrow-r"></i></button>
+      </div>
+      <div class="hw-bar">
+        <!-- 全屏模式下位于右上角图标组最左：点击竖向弹出「自动展示 / 导出数据」菜单 -->
+        <div id="hwMoreWrap">
+          <button class="hw-ib" id="hwMoreBtn" type="button" title="更多" aria-haspopup="true" aria-expanded="false"><img class="hwm-ico" src="img/icon/svg/ic_public_more.svg" alt="" draggable="false"></button>
+          <div id="hwMoreMenu" hidden>
+            <button class="hwm-item" id="hwMoreAuto" type="button"><img src="img/icon/svg/ic_public_play.svg" alt="" draggable="false"><span>自动展示</span></button>
+            <button class="hwm-item" id="hwMoreExport" type="button"><img src="img/icon/svg/ic_public_upload.svg" alt="" draggable="false"><span>导出数据</span></button>
+            <button class="hwm-item" id="hwMoreImport" type="button"><img src="img/icon/svg/ic_public_download.svg" alt="" draggable="false"><span>导入</span></button>
+          </div>
+        </div>
+        <button class="hw-ib" id="hwEditBtn" type="button" title="编辑作业"><i class="bico ico-hw-edit"></i></button>
+        <div class="hw-grp">
+          <button class="hw-ib" id="hwFsBtn" type="button" title="全屏 / 取消全屏"><i class="bico ico-hw-fs"></i><i class="bico ico-reduce"></i></button>
+          <button class="hw-ib" id="hwDlBtn" type="button" title="下载作业"><i class="bico ico-hw-dl"></i></button>
+        </div>
+      </div>
+    </div>
+    <!-- 编辑作业：左半区（步骤1 选择科目 → 2 选择方式 → 3/4 详情；经典小键盘排布） -->
+    <div class="hw-editor" id="hwEditor">
+      <div class="hw-head">
+        <div class="hw-step" id="hwStepTitle">1. 选择科目</div>
+        <div class="hw-dates" id="hwDates"></div>
+        <button type="button" class="hw-reset-btn" id="hwResetBtn" title="重置该日全部作业" aria-label="重置该日全部作业"><img src="img/icon/svg/ic_public_reset.svg" alt="" draggable="false"></button>
+      </div>
+      <div class="hw-numpad-wrap">
+        <div class="hw-np-box">
+          <div class="np-top" id="npTop">
+            <div class="np-lock"><span class="np-lock-led"></span>Num Lock</div>
+            <div class="np-lock-state">NumLock 锁已开启</div>
+          </div>
+          <!-- 改正数字步的提示槽：NumLock 行之下、网格之上（流式一行，不压数字键帽） -->
+          <div class="hw-inputzone" id="hwFlowZone" hidden></div>
+          <!-- 备注输入态：标题+单框，位于小键盘正上方（流内，键帽不会再遮住文本框） -->
+          <div class="hw-note-pane" id="hwNoteZone" hidden>
+            <div class="hw-prompt">备注</div>
+            <textarea class="hw-input" id="hwNoteInput" rows="1" autocomplete="off" spellcheck="false"></textarea>
+            <!-- 快捷态展示：无边框纯文字 + 白框胶囊词组（焦点胶囊绿描边） -->
+            <div class="hw-note-show" id="hwNoteShow" hidden></div>
+          </div>
+          <div class="hw-numpad" id="subjGrid">
+          <!-- 文本详情步的提示+文本框：网格左上角悬浮，顶边与「返回」键帽顶边齐平，宽度缩至左侧三列 -->
+          <div class="hw-inputzone hw-inputzone-abs" id="hwAbsZone">
+            <div id="hwTextZone">
+              <!-- 卷纸量词模式切换：↑=上一档模式、↓=下一档模式（智能⇄张⇄套⇄卷号标题，仅卷纸详情步显示） -->
+              <button type="button" class="hw-pmode-row" id="hwPmUp" hidden><span class="mb-sym">↑</span><span class="mb-name"></span></button>
+              <div class="hw-prompt" id="hwPrompt" hidden></div>
+              <!-- 张/套模式：不再显示上方标题，量词直接跟在文本框后面（如「3 张卷纸」） -->
+              <div class="hw-paper-row" id="hwPaperRow">
+                <textarea class="hw-input" id="hwInput" rows="1" autocomplete="off" spellcheck="false" hidden></textarea>
+                <span class="hw-paper-unit" id="hwPaperUnit" hidden></span>
+              </div>
+              <button type="button" class="hw-pmode-row" id="hwPmDown" hidden><span class="mb-sym">↓</span><span class="mb-name"></span></button>
+            </div>
+            <!-- 其他类型：标题 + 内容 两个带标签文本框（键位仍为 返回/下一步） -->
+            <div class="hw-titlecontent" id="hwTitleContent" hidden>
+              <label class="hw-tc-row"><span class="hw-tc-label">标题</span>
+                <textarea class="hw-input hw-input-sm" id="hwInputT" rows="1" autocomplete="off" spellcheck="false"></textarea></label>
+              <label class="hw-tc-row"><span class="hw-tc-label">内容</span>
+                <textarea class="hw-input hw-input-sm" id="hwInputC" rows="1" autocomplete="off" spellcheck="false"></textarea></label>
+            </div>
+            <!-- 单框 / 其他科目双框：内容为空时按「下一步」在下方滑出提示（练习册另有自己的提示） -->
+            <div class="hw-pr-hint" id="hwReqHint" hidden>↑请填写此段内容</div>
+            <!-- 练习册专用：P[框] 到 P[框]，Tab 键帽切换焦点 -->
+            <div class="hw-practice" id="hwPractice" hidden>
+              <div class="hw-pr-row" id="hwPgRow">
+                <span class="hw-pref">P</span>
+                <textarea class="hw-input hw-input-sm" id="hwPgA" rows="1" autocomplete="off" spellcheck="false"></textarea>
+                <span class="hw-dao">～</span>
+                <span class="hw-pref">P</span>
+                <textarea class="hw-input hw-input-sm" id="hwPgB" rows="1" autocomplete="off" spellcheck="false"></textarea>
+              </div>
+              <!-- 标题模式：单输入框，与页码行共用顶部槽位（模式互斥显示） -->
+              <div class="hw-pr-row" id="hwTitleRow" hidden>
+                <span class="hw-pref">标题</span>
+                <textarea class="hw-input hw-input-sm" id="hwPgTitle" rows="1" autocomplete="off" spellcheck="false"></textarea>
+              </div>
+              <div class="hw-pr-hint" id="hwPgHint" hidden>↑请填写此段内容</div>
+              <!-- 页码范围⇄标题模式切换：↓=键盘 ArrowDown 启用标题，↑=ArrowUp 回页码范围 -->
+              <button type="button" class="hw-modebtn" id="hwModeBtn"><span class="mb-sym">↓</span><span class="mb-name">启用标题模式</span></button>
+              <div class="hw-tabhint">使用 <span class="hw-tabkey"><span class="tk-sym">↹</span><span class="tk-name">Tab</span></span> 键在文本框间切换</div>
+            </div>
+            <!-- 回顾步：第1行科目、第2行规范化内容（多条带序号） -->
+            <div class="hw-review" id="hwReview" hidden>
+              <div class="hw-rev-subj" id="hwRevSubj"></div>
+              <div class="hw-rev-line" id="hwRevLine"></div>
+            </div>
+            <!-- 备注输入态面板已移到小键盘上方（#hwNoteZone），此处不再放 -->
+          </div>
+          <button class="np-key" data-subj="历史" data-digit="7" type="button"><span class="np-name">历史</span><span class="np-digit">7</span></button>
+          <button class="np-key" data-subj="生物" data-digit="8" type="button"><span class="np-name">生物</span><span class="np-digit">8</span></button>
+          <button class="np-key" data-subj="地理" data-digit="9" type="button"><span class="np-name">地理</span><span class="np-digit">9</span></button>
+          <button class="np-key" data-subj="物理" data-digit="4" type="button"><span class="np-name">物理</span><span class="np-digit">4</span></button>
+          <button class="np-key" data-subj="化学" data-digit="5" type="button"><span class="np-name">化学</span><span class="np-digit">5</span></button>
+          <button class="np-key" data-subj="政治" data-digit="6" type="button"><span class="np-name">政治</span><span class="np-digit">6</span></button>
+          <button class="np-key" data-subj="语文" data-digit="1" type="button"><span class="np-name">语文</span><span class="np-digit">1</span></button>
+          <button class="np-key" data-subj="数学" data-digit="2" type="button"><span class="np-name">数学</span><span class="np-digit">2</span></button>
+          <button class="np-key" data-subj="英语" data-digit="3" type="button"><span class="np-name">英语</span><span class="np-digit">3</span></button>
+          <button class="np-key np-wide" data-subj="其他" data-digit="0" type="button"><span class="np-name">其他</span><span class="np-digit">0</span></button>
+          <button class="np-key np-prev" data-digit="." type="button" hidden><span class="np-name"></span><span class="np-digit">.</span></button>
+          <button class="np-key np-enter" data-digit="Enter" type="button" hidden><span class="np-name"></span><span class="np-digit">Enter</span></button>
+          <button class="np-key np-plus" data-digit="+" type="button" hidden><span class="np-name"></span><span class="np-digit">+</span></button>
+          <!-- 备注界面专用：下一步左侧三个键帽单位处（第1列 最底行），对应键盘 Ctrl -->
+          <button class="np-key np-ctrl" data-digit="Ctrl" type="button" hidden><span class="np-name">快捷</span><span class="np-digit">CTRL</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 午睡应用：暗幕模糊 + 窄窗口 -->
+  <!-- 长按主界面呼出的快捷导航：时钟缩小居中，四容器从四边滑出（点容器跳转，点时钟/空白返回） -->
+  <div id="launchLayer" hidden>
+    <div class="ln-panel ln-top" data-act="widget" role="button" tabindex="0"><span>卡片</span></div>
+    <div class="ln-panel ln-left" data-act="hw" role="button" tabindex="0"><span>作业</span></div>
+    <div class="ln-panel ln-right" data-act="none" role="button" tabindex="0"><span>小黑板</span></div>
+    <div class="ln-panel ln-bottom" data-act="menu" role="button" tabindex="0"><span>菜单</span></div>
+  </div>
+
+  <div id="napWrap" hidden>
+    <div id="napSheet">
+      <button class="about-x" id="napX" type="button" aria-label="关闭午睡"><i class="bico ico-cancel"></i></button>
+      <div class="nap-title">午睡开始与唤醒</div>
+      <div class="nap-body hm-sectioned">
+        <div class="hm-group">
+          <div class="field-card nap-row nap-enable-row">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_ring.svg" alt=""></i><span class="nap-label">启用提示</span>
+            <button class="nap-switch" id="napEnable" type="button" aria-pressed="false"><span class="nap-knob"></span></button>
+          </div>
+        </div>
+        <div class="hm-section-label">时间与提醒</div>
+        <div class="hm-group">
+          <div class="field-card">
+            <div class="field-label"><i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_time.svg" alt=""></i>午睡时间（点击时间设置）</div>
+            <div class="time-range">
+              <button class="time-field" id="napStartBtn" type="button">
+                <span class="tf-tag">开始</span>
+                <span class="tf-val" id="napStartText">12:15</span>
+              </button>
+              <span class="range-sep">至</span>
+              <button class="time-field" id="napEndBtn" type="button">
+                <span class="tf-tag">结束</span>
+                <span class="tf-val" id="napEndText">12:45</span>
+              </button>
+            </div>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_sound_filled.svg" alt=""></i><span class="nap-label">提示铃声</span>
+            <button class="nap-ring" id="napRingBtn" type="button"><span class="rv">未设置</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#9B6DFF"><img src="img/icon/svg/ic_public_text.svg" alt=""></i><span class="nap-label">提示词</span>
+            <button class="nap-ring" id="napMsgBtn" type="button"><span class="rv">去更改</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_timer.svg" alt=""></i><span class="nap-label">生命周期</span>
+            <button class="nap-ring" id="napLifeBtn" type="button"><span class="rv">开始 15秒 · 结束 20秒</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 计划应用 = 手机闹钟：单窗口双页（闹钟列表页 / 闹钟编辑页），暗幕窄窗口与午睡同款 -->
+  <div id="planWrap" hidden>
+    <div id="planSheet">
+      <!-- 列表页：× 关闭、标题、居中提示、闹钟卡片、空态、底部绿色加号 -->
+      <button class="about-x" id="planX" type="button" aria-label="关闭计划"><i class="bico ico-cancel"></i></button>
+      <div class="nap-title" id="planTitle">闹钟</div>
+      <div class="hm-pages" id="planPages">
+      <div class="nap-body" id="planListPage">
+        <div class="al-alloff" id="alAllOff">所有闹钟已关闭</div>
+        <div class="al-list" id="alList"></div>
+        <div class="aw-empty" id="alEmpty">还没有闹钟，点下方加号添加</div>
+      </div>
+      <!-- 编辑页：左上 × 取消、右上 ✓ 保存、时间/重复/铃声/闹钟内容、删除闹钟 -->
+      <button class="about-x about-back" id="planBack" type="button" hidden title="取消"><i class="bico ico-cancel"></i></button>
+      <button class="about-x" id="planOk" type="button" hidden title="保存"><i class="bico ico-ok"></i></button>
+      <div class="nap-body hm-sectioned" id="planEditPage" hidden>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_time.svg" alt=""></i><span class="nap-label">时间</span>
+            <button class="nap-ring" id="alTimeBtn" type="button"><span class="rv">08:00</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_calendar.svg" alt=""></i><span class="nap-label">重复</span>
+            <button class="nap-ring" id="alRepeatBtn" type="button"><span class="rv">仅一次</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_sound_filled.svg" alt=""></i><span class="nap-label">闹钟铃声</span>
+            <button class="nap-ring" id="alRingBtn" type="button"><span class="rv">Alarm02</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#9B6DFF"><img src="img/icon/svg/ic_public_text.svg" alt=""></i><span class="nap-label">闹钟内容</span>
+            <button class="nap-ring" id="alInfoBtn" type="button"><span class="rv">未设置</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+        </div>
+        <button class="al-del" id="alDelBtn" type="button">删除闹钟</button>
+      </div>
+      </div><!-- /#planPages 双页叠放容器 -->
+      <div class="aw-foot" id="planFoot">
+        <button class="imp-add aw-add" id="alAddBtn" type="button" title="添加闹钟"><img src="img/icon/svg/ic_public_add.svg" alt="" draggable="false"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 定时关机：与午睡同款的居中窄窗口（启用开关 + 最多 5 个时间点 + 提醒设置 + 底部绿色加号） -->
+  <div id="sdWrap" hidden>
+    <div id="sdSheet">
+      <button class="about-x" id="sdX" type="button" aria-label="关闭定时关机"><i class="bico ico-cancel"></i></button>
+      <div class="nap-title">定时关机</div>
+      <div class="nap-body hm-sectioned">
+        <div class="hm-group">
+          <div class="field-card nap-row nap-enable-row">
+            <i class="hm-ico"><img src="img/icon/svg/ic_power_off.svg" alt=""></i><span class="nap-label">启用定时关机</span>
+            <button class="nap-switch" id="sdEnable" type="button" aria-pressed="false"><span class="nap-knob"></span></button>
+          </div>
+        </div>
+        <div class="hm-section-label">关机时间（每周）</div>
+        <div class="hm-group">
+          <div class="sd-list" id="sdList"></div>
+          <div class="aw-empty" id="sdEmpty">还没有时间点，点下方加号添加</div>
+        </div>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_ring.svg" alt=""></i><span class="nap-label">提醒</span>
+            <button class="nap-ring" id="sdRemindBtn" type="button"><span class="rv">前5分钟</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="aw-foot">
+        <button class="imp-add aw-add" id="sdAddBtn" type="button" title="添加时间点"><img src="img/icon/svg/ic_public_add.svg" alt="" draggable="false"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自动展示：与午睡同款的居中窄窗口（标题下说明小字 + 时段列表 + 底部绿色加号；点时段可修改） -->
+  <div id="awWrap" hidden>
+    <div id="awSheet">
+      <button class="about-x" id="awX" type="button" aria-label="关闭自动展示"><i class="bico ico-cancel"></i></button>
+      <div class="nap-title">自动展示</div>
+      <div class="aw-note">在你设置的这些时段里，软件将在开启后自动跳转到全屏作业界面。</div>
+      <div class="nap-body" id="awBody">
+        <div class="aw-list" id="awList"></div>
+        <div class="aw-empty" id="awEmpty">还没有设置时段，点下方加号添加</div>
+      </div>
+      <div class="aw-foot">
+        <button class="imp-add aw-add" id="awAddBtn" type="button" title="添加时段"><img src="img/icon/svg/ic_public_add.svg" alt="" draggable="false"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 个性化应用：暗幕模糊 + 窄窗口（手机设置式两级导航：分类 → 子设置页） -->
+  <div id="indivWrap" hidden>
+    <div id="indivSheet">
+      <button class="about-x" id="indivX" type="button" aria-label="关闭设置"><i class="bico ico-cancel"></i></button>
+      <button class="about-x about-back" id="indivBack" type="button" hidden title="返回上一级"><i class="bico ico-back"></i></button>
+      <!-- 媒体库/图库专用顶栏按钮：absolute 到 X 左侧，默认隐藏，JS 进入子页时加 .lm-show -->
+      <div class="lm-actions" id="lmActionsBar" aria-hidden="true">
+        <button class="lm-btn lm-btn-ghost" data-lm-cmd="rename" type="button" hidden><i class="bico ico-edit"></i><span>重命名</span></button>
+        <button class="lm-btn lm-btn-ghost" data-lm-cmd="delete" type="button" hidden><i class="bico ico-trash"></i><span>删除</span></button>
+        <button class="lm-btn lm-btn-ghost" data-lm-cmd="select" type="button"><i class="bico ico-check"></i><span>多选</span></button>
+        <button class="lm-btn lm-btn-primary" data-lm-cmd="add" type="button"><i class="bico ico-plus"></i><span>添加</span></button>
+      </div>
+      <div class="nap-title" id="indivTitle">个性化</div>
+      <!-- 各级页面叠放在同一容器里：切换时叠化推挤，不再先退场再入场 -->
+      <div class="indiv-pages" id="indivPages">
+      <!-- 一级：分类列表 -->
+      <div class="nap-body hm-sectioned" id="indivRoot">
+        <div class="hm-group">
+          <div class="field-card nap-row indiv-nav" data-sub="hw" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_notes.svg" alt=""></i><span class="nap-label">作业相关</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav" data-sub="appearance" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_themes.svg" alt=""></i><span class="nap-label">外观</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav" data-sub="deskpad" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_app.svg" alt=""></i><span class="nap-label">桌面常驻</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav" data-sub="sound" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#7C6CF0"><img src="img/icon/svg/ic_public_sound.svg" alt=""></i><span class="nap-label">声音</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav" data-sub="global" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_settings.svg" alt=""></i><span class="nap-label">全局</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav" data-sub="data" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#9B6DFF"><img src="img/icon/svg/ic_public_storage.svg" alt=""></i><span class="nap-label">数据</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+        </div>
+      </div>
+      <!-- 二级：媒体库 / 图库（共用一套骨架，左 2/3 列表 + 右 1/3 详情；顶栏胶囊按钮 absolute 定位到 X 按钮左侧） -->
+      <div class="nap-body lm-body" id="subMusic" hidden data-lm="music">
+        <div class="lm-main">
+          <div class="lm-list" id="musicList">
+            <div class="lm-empty" hidden>还没有媒体，点右上角「添加媒体」上传音频或视频</div>
+          </div>
+          <div class="lm-detail" id="musicDetail">
+            <div class="lm-d-empty" hidden>点左侧列表里的媒体查看详情</div>
+            <div class="lm-d-card" hidden>
+              <div class="lm-d-cover-wrap">
+                <div class="lm-d-cover" id="mCover"></div>
+                <div class="lm-d-cover-badge" id="mFmt"></div>
+              </div>
+              <div class="lm-d-video-wrap" id="mVideoWrap" hidden>
+                <video id="mVideo" controls playsinline preload="metadata"></video>
+              </div>
+              <div class="lm-d-player" hidden>
+                <audio id="mAudio" preload="metadata"></audio>
+                <div class="lm-ctl">
+                  <button class="lm-ctl-btn" id="mPlay" type="button" aria-label="播放"><i class="bico ico-play-s"></i></button>
+                  <span class="lm-ctl-time" id="mCur">0:00</span>
+                  <div class="lm-ctl-bar"><div class="lm-ctl-fill" id="mBar"></div></div>
+                  <span class="lm-ctl-time" id="mDur">0:00</span>
+                </div>
+              </div>
+              <div class="lm-d-meta" id="mMeta"></div>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="musicFileInput" accept="audio/*,video/*" multiple hidden>
+      </div>
+      <div class="nap-body lm-body" id="subGallery" hidden data-lm="gallery">
+        <div class="lm-main">
+          <div class="lm-list" id="galleryList">
+            <div class="lm-empty" hidden>还没有图片，点右上角「添加图片」上传你的第一张</div>
+          </div>
+          <div class="lm-detail" id="galleryDetail">
+            <div class="lm-d-empty" hidden>点左侧列表里的图片查看详情</div>
+            <div class="lm-d-card" hidden>
+              <div class="lm-d-cover-wrap lm-d-cover-wrap-img">
+                <img class="lm-d-img" id="gImg" alt="" draggable="false">
+                <div class="lm-d-cover-badge" id="gFmt"></div>
+              </div>
+              <div class="lm-d-meta" id="gMeta"></div>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="galleryFileInput" accept="image/*" multiple hidden>
+      </div>
+      <!-- 二级：外观（左 3/4 纯预览屏 + 右 1/4 设置入口列表；与主界面同款渲染管线） -->
+      <div class="nap-body gl-body" id="subGlobal" hidden>
+        <div class="gl-stage" id="glStage">
+          <div class="gl-screen" id="glScreen">
+            <div class="gl-bg" id="glBg"></div>
+            <div class="gl-veil"></div>
+            <!-- 预览时钟：与主界面完全同构（模糊图遮罩进字形 + 细白描边），沉浸态同款黑幕+轮廓字 -->
+            <svg class="gl-clock" id="glClock" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <mask id="glTextMask" maskUnits="objectBoundingBox"
+                      x="-50%" y="-50%" width="200%" height="200%">
+                  <rect x="0" y="0" width="100%" height="100%" fill="black"/>
+                  <text id="glMaskText" class="gl-clock-text"
+                        x="50%" y="50%" text-anchor="middle" dominant-baseline="central">
+                    <tspan id="glMhm">00:00</tspan><tspan id="glMsec" class="sec" dy="0.35em">:00</tspan>
+                  </text>
+                </mask>
+              </defs>
+              <g id="glFillGroup" mask="url(#glTextMask)">
+                <image id="glBgImage" x="0" y="0" width="100%" height="100%"
+                       preserveAspectRatio="xMidYMid slice"/>
+              </g>
+              <text id="glStrokeText" class="gl-clock-text gl-t-stroke"
+                    x="50%" y="50%" text-anchor="middle" dominant-baseline="central">
+                <tspan id="glShm">00:00</tspan><tspan id="glSsec" class="sec" dy="0.35em">:00</tspan>
+              </text>
+            </svg>
+            <!-- 指针表盘预览：直接复用主界面 createAnalogClock 构建器，保证与真实一致 -->
+            <div class="gl-analog-mount" id="glAnalogMount" hidden></div>
+          </div>
+        </div>
+        <div class="gl-side">
+          <div class="gl-entries hm-sectioned" id="glEntries">
+            <div class="hm-section-label">显示</div>
+            <div class="hm-group">
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="clock" role="button" tabindex="0">
+                <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_clock.svg" alt=""></i><span class="nap-label">时钟样式</span>
+                <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+              </div>
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="bg" role="button" tabindex="0">
+                <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_picture.svg" alt=""></i><span class="nap-label">画报背景</span>
+                <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+              </div>
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="font" role="button" tabindex="0">
+                <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_text.svg" alt=""></i><span class="nap-label">字体</span>
+                <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+              </div>
+            </div>
+            <div class="hm-section-label">模式与提示</div>
+            <div class="hm-group">
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="mode" data-choice="mode" role="button" tabindex="0" aria-haspopup="listbox">
+                <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_themes.svg" alt=""></i><span class="nap-label">模式</span>
+                <span class="indiv-sub" id="modeVal"></span>
+              </div>
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="toast" role="button" tabindex="0">
+                <i class="hm-ico" style="--hm:#9B6DFF"><img src="img/icon/svg/ic_public_ring.svg" alt=""></i><span class="nap-label">提示</span>
+                <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+              </div>
+            </div>
+          </div>
+          <!-- 入口打开的原生子页会临时搬进这里（单源：控件/逻辑全部复用，返回时搬回 indivPages） -->
+          <div class="gl-page-host" id="glPageHost" hidden></div>
+        </div>
+      </div>
+      <!-- 二级：全局（软件自身的启动行为；两个开关默认开启） -->
+      <div class="nap-body" id="subGlobalNew" hidden>
+        <div class="hm-section-label">启动</div>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#7C6CF0"><img src="img/icon/svg/ic_public_quickstart.svg" alt=""></i>
+            <span class="nap-label">软件自启动</span>
+            <button class="nap-switch on" id="startEnabled" type="button" role="switch" aria-checked="true" aria-label="软件自启动"><span class="nap-knob"></span></button>
+          </div>
+          <div class="field-card nap-row start-sub">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_home.svg" alt=""></i>
+            <span class="nap-label">启动时显示主界面</span>
+            <button class="nap-switch on" id="startShowMain" type="button" role="switch" aria-checked="true" aria-label="启动时显示主界面"><span class="nap-knob"></span></button>
+          </div>
+          <div class="field-card nap-row start-sub hm-stack gl-pure">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_clean.svg" alt=""></i>
+            <span class="nap-label">纯净模式</span>
+            <button class="nap-switch" id="startPure" type="button" role="switch" aria-checked="false" aria-label="纯净模式"><span class="nap-knob"></span></button>
+            <div class="gl-pure-hint">开启后，每次启动只显示第 1 张启动图，不再轮换其他启动图。</div>
+          </div>
+        </div>
+      </div>
+      <!-- 二级：无障碍（总开关 + 六项单独控制，格子版：上面大图标、下面文字） -->
+      <div class="nap-body" id="subA11y" hidden>
+        <div class="field-card nap-row hm-stack gl-pure">
+          <i class="hm-ico" style="--hm:#2C9678">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="#fff"><circle cx="12" cy="4.7" r="1.85"/><path d="M20.35 8.05c.4 1-.08 2.13-1.08 2.53l-3.62 1.35v3.1l2.03 5.32c.38 1.01-.12 2.14-1.13 2.53-1.01.38-2.14-.12-2.53-1.13l-1.86-4.87h-.32l-1.86 4.87c-.38 1.01-1.51 1.51-2.53 1.13-1.01-.38-1.51-1.52-1.13-2.53l2.03-5.32v-3.1L3.73 10.6c-1-.4-1.48-1.53-1.08-2.53.4-1 1.53-1.48 2.53-1.08L8.9 8.34h6.2l3.72-1.35c1-.4 2.13.08 2.53 1.06Z"/></svg>
+          </i>
+          <span class="nap-label">无障碍模式</span>
+          <button class="nap-switch" id="startA11y" type="button" role="switch" aria-checked="false" aria-label="无障碍模式"><span class="nap-knob"></span></button>
+          <div class="gl-pure-hint">总开关：关掉之后下面每一项都不生效。首次开启默认六项全开，也可以单独关掉不需要的。</div>
+        </div>
+        <div class="a11y-grid" id="a11yGrid" role="group" aria-label="无障碍选项">
+          <button class="a11y-opt" type="button" data-a11y="zoom" aria-pressed="true">
+            <span class="a11y-opt-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="4" y="19" font-size="11" font-weight="700" font-family="inherit">A</text><text x="12" y="19" font-size="16" font-weight="700" font-family="inherit">A</text></svg></span>
+            <span class="a11y-opt-name">大字号</span>
+          </button>
+          <button class="a11y-opt" type="button" data-a11y="bold" aria-pressed="true">
+            <span class="a11y-opt-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="6" y="19" font-size="16" font-weight="900" font-family="inherit">B</text></svg></span>
+            <span class="a11y-opt-name">加粗</span>
+          </button>
+          <button class="a11y-opt" type="button" data-a11y="contrast" aria-pressed="true">
+            <span class="a11y-opt-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg></span>
+            <span class="a11y-opt-name">高对比</span>
+          </button>
+          <button class="a11y-opt" type="button" data-a11y="nomotion" aria-pressed="true">
+            <span class="a11y-opt-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="7.4" y="5" width="3.2" height="14" rx="1.4"/><rect x="13.4" y="5" width="3.2" height="14" rx="1.4"/></svg></span>
+            <span class="a11y-opt-name">关动画</span>
+          </button>
+          <button class="a11y-opt" type="button" data-a11y="cursor" aria-pressed="true">
+            <span class="a11y-opt-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3.5 6 18.6 10 15 12.4 20.6 15 19.4 12.7 14.1 18 13.9Z"/></svg></span>
+            <span class="a11y-opt-name">大指针</span>
+          </button>
+          <button class="a11y-opt" type="button" data-a11y="cross" aria-pressed="true">
+            <span class="a11y-opt-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.6"/><path d="M12 2.4v4M12 17.6v4M2.4 12h4M17.6 12h4"/></svg></span>
+            <span class="a11y-opt-name">十字定位</span>
+          </button>
+        </div>
+      </div>
+      <!-- 二级：DeskPad（左 设置条目 / 右 Windows 桌面预览：真实壁纸 + 任务栏 + 桌面 Dock 复刻） -->
+      <div class="nap-body gl-body" id="subDeskpad" hidden>
+        <div class="gl-stage">
+          <!-- 预览允许互动：图标悬停放大、收缩钮可折叠成小条；其余点击不触发功能 -->
+          <div class="gl-screen dp-screen" id="dpScreen">
+            <!-- 场景层：壁纸/Dock/任务栏整体随相机推近缩放（.dp-zoom） -->
+            <div class="dp-scene">
+            <div class="dp-wall" id="dpWall"></div>
+            <div class="dp-dock">
+              <div class="dp-apps">
+                <span class="dp-ico dp-t-clock" data-dp="clock" data-name="时钟"><img src="img/icon/svg/ic_public_clock_filled.svg" alt="" draggable="false"></span>
+                <span class="dp-ico dp-t-hw can-del" data-dp="hw" data-name="作业"><img src="img/icon/svg/ic_public_notes_filled.svg" alt="" draggable="false"><span class="dp-x">✕</span></span>
+                <span class="dp-ico dp-t-edit can-del" data-dp="edit" data-name="编辑作业"><img src="img/icon/svg/ic_public_edit_filled.svg" alt="" draggable="false"><span class="dp-x">✕</span></span>
+                <span class="dp-ico dp-t-file can-del" data-dp="file" data-name="文件管理"><img src="img/icon/dock-file.svg" alt="" draggable="false"><span class="dp-x">✕</span></span>
+                <span class="dp-ico dp-t-task can-del" data-dp="task" data-name="启动台"><img src="img/icon/svg/ic_public_app_filled.svg" alt="" draggable="false"><span class="dp-x">✕</span></span>
+              </div>
+              <span class="dp-fold" id="dpFold"><img class="dp-chev" src="img/icon/svg/ic_public_arrow_up_0.svg" alt="" draggable="false"></span>
+            </div>
+            <div class="dp-taskbar">
+              <!-- Windows 徽标：SVG 库里没有相似的，直接画四格 -->
+              <span class="dp-win" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8.2" height="8.2"/><rect x="12.8" y="3" width="8.2" height="8.2"/><rect x="3" y="12.8" width="8.2" height="8.2"/><rect x="12.8" y="12.8" width="8.2" height="8.2"/></svg></span>
+              <!-- 靠左任务按钮组（仿 Windows「始终不合并」）：三个宽按钮模拟后台应用，末位为本程序（标题 logo + 文字 + 前台横线） -->
+              <span class="dp-tb-apps" aria-hidden="true">
+                <span class="dp-tb-btn"></span>
+                <span class="dp-tb-btn"></span>
+                <span class="dp-tb-btn"></span>
+                <span class="dp-tb-btn dp-tb-active"><img class="dp-tb-ico" src="img/favicon.png" alt="" draggable="false">八点艺术时钟</span>
+              </span>
+              <!-- 右侧 1/5：浅白圆角矩形，代表任务栏文字区 -->
+              <span class="dp-tray"></span>
+            </div>
+            </div>
+          </div>
+          <!-- 小组件预览屏：真实壁纸 + 参考用任务栏/Dock + 浅色 3×4 网格 + 已放小组件。
+               网格与方块按主屏真实像素等比缩放（所见即桌面真实大小）；右侧预览可拖放交互 -->
+          <div class="gl-screen wg-screen" id="wgScreen" hidden>
+            <div class="wg-wall" id="wgWall"></div>
+            <!-- 参考层：复用 DeskPad 预览同款任务栏与 Dock，纯静态、不可交互，仅供用户定位参考 -->
+            <div class="wg-refs" aria-hidden="true">
+              <div class="dp-taskbar">
+                <span class="dp-win"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8.2" height="8.2"/><rect x="12.8" y="3" width="8.2" height="8.2"/><rect x="3" y="12.8" width="8.2" height="8.2"/><rect x="12.8" y="12.8" width="8.2" height="8.2"/></svg></span>
+                <span class="dp-tb-apps">
+                  <span class="dp-tb-btn"></span>
+                  <span class="dp-tb-btn"></span>
+                  <span class="dp-tb-btn"></span>
+                  <span class="dp-tb-btn dp-tb-active"><img class="dp-tb-ico" src="img/favicon.png" alt="" draggable="false">八点艺术时钟</span>
+                </span>
+                <span class="dp-tray"></span>
+              </div>
+              <div class="dp-dock">
+                <div class="dp-apps">
+                  <span class="dp-ico dp-t-clock"><img src="img/icon/svg/ic_public_clock_filled.svg" alt="" draggable="false"></span>
+                  <span class="dp-ico dp-t-hw"><img src="img/icon/svg/ic_public_notes_filled.svg" alt="" draggable="false"></span>
+                  <span class="dp-ico dp-t-edit"><img src="img/icon/svg/ic_public_edit_filled.svg" alt="" draggable="false"></span>
+                  <span class="dp-ico dp-t-file"><img src="img/icon/dock-file.svg" alt="" draggable="false"></span>
+                  <span class="dp-ico dp-t-task"><img src="img/icon/svg/ic_public_app_filled.svg" alt="" draggable="false"></span>
+                </div>
+              </div>
+            </div>
+            <div class="wg-grid" id="wgGrid">
+              <span class="wg-cell"></span><span class="wg-cell"></span><span class="wg-cell"></span>
+              <span class="wg-cell"></span><span class="wg-cell"></span><span class="wg-cell"></span>
+              <span class="wg-cell"></span><span class="wg-cell"></span><span class="wg-cell"></span>
+              <span class="wg-cell"></span><span class="wg-cell"></span><span class="wg-cell"></span>
+            </div>
+          </div>
+        </div>
+        <div class="gl-side">
+          <div class="gl-entries hm-sectioned" id="dpEntries">
+            <div class="hm-section-label">桌面常驻</div>
+            <div class="hm-group">
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="dock" role="button" tabindex="0">
+                <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_app.svg" alt=""></i><span class="nap-label">Dock</span>
+                <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+              </div>
+              <div class="field-card nap-row indiv-nav gl-entry" data-gl="widgets" role="button" tabindex="0">
+                <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_view_grid.svg" alt=""></i><span class="nap-label">小组件</span>
+                <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+              </div>
+            </div>
+          </div>
+          <!-- 入口打开的原生子页临时搬进这里（与全局页同一套单源机制） -->
+          <div class="gl-page-host" id="dpPageHost" hidden></div>
+        </div>
+      </div>
+      <!-- 三级：Dock（桌面常驻的 dock 设置：地位 / 外观 / 图标管理，即原来的 DeskPad 设置） -->
+      <div class="nap-body" id="subDock" hidden>
+        <div class="hm-section-label">Dock</div>
+        <div class="hm-group">
+          <div class="field-card nap-row indiv-nav gl-entry" data-gl="dpPos" data-choice="dpPos" role="button" tabindex="0" aria-haspopup="listbox">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_multiscreen.svg" alt=""></i><span class="nap-label">地位</span>
+            <span class="indiv-sub" id="dpPosVal"></span>
+          </div>
+          <div class="field-card nap-row indiv-nav gl-entry" data-gl="dpLook" role="button" tabindex="0">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_enlarge.svg" alt=""></i><span class="nap-label">外观</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav gl-entry" data-gl="dpIcons" role="button" tabindex="0">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_view_grid.svg" alt=""></i><span class="nap-label">图标管理</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+        </div>
+      </div>
+      <!-- 三级：小组件（左=可拖组件面板，右=真实壁纸预览 + 浅色 3×4 网格；投放/换位/移除实时同步桌面层） -->
+      <div class="nap-body" id="subWidgets" hidden>
+        <div class="hm-section-label">小组件</div>
+        <div class="wg-palette" id="wgPalette">
+          <div class="wg-pal-item wg-pal-hw" data-w="2" data-h="3" data-type="homework" role="button" tabindex="0">
+            <span class="wg-pal-shape" style="--pw:2;--ph:3">
+              <i></i><i></i><i></i>
+            </span><span class="wg-pal-name">作业 2×3</span>
+          </div>
+          <div class="wg-pal-item wg-pal-clock" data-w="2" data-h="1" data-type="clock" role="button" tabindex="0">
+            <span class="wg-pal-shape" style="--pw:2;--ph:1"><b class="wg-pal-clock-t">10:08</b></span><span class="wg-pal-name">时钟 2×1</span>
+          </div>
+        </div>
+        <div class="wg-hint">拖左侧组件到右侧网格；网格内可换位，正中「删除」移除，右下角胶囊调整大小；鼠标悬停作业/时钟卡片点上方「编辑」可单独设置。</div>
+      </div>
+      <!-- 四级：单个小组件设置（从预览卡片「编辑」进入，返回回到小组件管理页） -->
+      <div class="nap-body" id="subWidgetEdit" hidden>
+        <div class="hm-section-label" id="wgeTitle">作业小组件</div>
+        <div class="field-card nap-row hm-stack wge-hw">
+          <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_text.svg" alt=""></i>
+          <span class="nap-label">字体大小</span>
+          <span class="dp-scale-wrap">
+            <input type="range" id="wgeFont" min="10" max="28" step="1" value="15" aria-label="作业小组件字体大小">
+            <span class="dp-scale-val" id="wgeFontVal">15px</span>
+          </span>
+        </div>
+        <div class="field-card nap-row wge-hw">
+          <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_refresh.svg" alt=""></i>
+          <span class="nap-label">自动轮播</span>
+          <button class="nap-switch on" id="wgeCarousel" type="button" role="switch" aria-checked="true" aria-label="作业小组件自动轮播"><span class="nap-knob"></span></button>
+        </div>
+        <div class="field-card nap-row hm-stack wge-hw wge-car-int" id="wgeCarIntRow">
+          <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_timer.svg" alt=""></i>
+          <span class="nap-label">轮播间隔</span>
+          <span class="dp-scale-wrap">
+            <input type="range" id="wgeCarInt" min="3" max="60" step="1" value="6" aria-label="作业小组件轮播间隔">
+            <span class="dp-scale-val" id="wgeCarIntVal">6秒</span>
+          </span>
+        </div>
+        <div class="wg-hint wge-hw">内容装不下时按设定间隔自动翻页（3~60 秒，默认 6 秒）；关闭后只显示第一页。此设置只影响当前这张作业卡。</div>
+        <!-- 桌面时钟卡固定只有时针与分针：秒针要每秒重绘，弱核显上会把显卡占用顶满，故不提供开关 -->
+        <div class="field-card nap-row wge-clock" hidden>
+          <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_time.svg" alt=""></i>
+          <span class="nap-label">指针时钟</span>
+        </div>
+        <div class="wg-hint wge-clock" hidden>桌面卡片只显示时针与分针，不显示秒针，避免每秒重绘拖慢低性能电脑。</div>
+      </div>
+      <!-- 二级：模式（艺术＝高斯模糊玻璃质感 / 极速＝无模糊近不透明，弱核显与老设备用） -->
+      <div class="nap-body" id="subMode" hidden>
+        <div class="field-card nap-row bg-opt" id="fxArtRow" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_themes.svg" alt=""></i>
+          <span class="nap-label">艺术模式</span>
+        </div>
+        <div class="field-card nap-row bg-opt" id="fxFastRow" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_fast.svg" alt=""></i>
+          <span class="nap-label">极速模式</span>
+        </div>
+        <div class="gl-pure-hint" id="fxA11yHint" hidden>无障碍模式已开启：固定使用极速模式并关闭全部动画，艺术模式不可选。</div>
+      </div>
+      <!-- 二级：画报背景（卡片网格：上方预览、下方文字；导入壁纸暂隐藏，之后会变复杂） -->
+      <div class="nap-body" id="subBg" hidden>
+        <div class="bg-grid">
+          <div class="bg-card on" id="bgDefaultRow" role="button" tabindex="0">
+            <div class="bg-card-preview"><img src="img/bg/2.png" alt=""></div>
+            <div class="bg-card-label">四时壁纸<span class="bg-card-sub">随日出日落变化</span></div>
+          </div>
+          <div class="bg-card" id="bgSysRow" role="button" tabindex="0">
+            <div class="bg-card-preview" id="bgSysPreview"><div class="bg-card-empty">点击读取系统壁纸</div></div>
+            <div class="bg-card-label">跟随电脑壁纸<span class="bg-card-sub">使用 Windows 当前壁纸</span></div>
+          </div>
+          <!-- 导入壁纸暂隐藏，后续功能扩展时再启用 -->
+          <div class="bg-card" id="bgLinkRow" role="button" tabindex="0" hidden>
+            <div class="bg-card-preview"><div class="bg-card-empty" id="bgLinkEmpty">导入本地图片</div></div>
+            <div class="bg-card-label" id="bgLinkName">导入壁纸<span class="bg-card-sub">使用本地图片</span></div>
+          </div>
+        </div>
+      </div>
+      <!-- 三级：地位（DeskPad 入口子页：Dock 与任务栏的关系三选一） -->
+      <div class="nap-body" id="subDpPos" hidden>
+        <div class="field-card nap-row bg-opt" id="dpPosCoexist" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_multiscreen.svg" alt=""></i>
+          <span class="nap-label">与任务栏共存</span>
+          <span class="indiv-sub">默认</span>
+        </div>
+        <div class="field-card nap-row bg-opt" id="dpPosReplace" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_drag_handle_filled.svg" alt=""></i>
+          <span class="nap-label">代替任务栏</span>
+        </div>
+        <div class="field-card nap-row bg-opt" id="dpPosHidden" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_password_unvisible.svg" alt=""></i>
+          <span class="nap-label">不显示</span>
+        </div>
+      </div>
+      <!-- 三级：外观（大小滑杆 50=默认、100=2倍、0=1/2 / 显示位置入口） -->
+      <div class="nap-body" id="subDpLook" hidden>
+        <div class="field-card nap-row hm-stack">
+          <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_drag_handle_filled.svg" alt=""></i><span class="nap-label">调整大小</span>
+          <span class="dp-scale-wrap">
+            <input type="range" id="dpScale" min="0" max="100" step="1" value="50" aria-label="Dock 大小">
+            <span class="dp-scale-val" id="dpScaleVal">50%</span>
+          </span>
+        </div>
+        <div class="field-card nap-row indiv-nav gl-entry" data-gl="dpGrid" role="button" tabindex="0">
+          <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_multiscreen.svg" alt=""></i><span class="nap-label">显示位置</span>
+        </div>
+      </div>
+      <!-- 四级：显示位置八宫格（进入后预览取消推近、缩小看整屏，Dock 实时跳到所选位） -->
+      <div class="nap-body" id="subDpGrid" hidden>
+        <div class="dp-grid" id="dpGrid">
+          <button class="dp-cell" data-pos="tl" type="button" title="左上"></button>
+          <button class="dp-cell" data-pos="tc" type="button" title="中上"></button>
+          <button class="dp-cell" data-pos="tr" type="button" title="右上"></button>
+          <button class="dp-cell" data-pos="ml" type="button" title="左中"></button>
+          <span class="dp-cell dp-cell-mid" aria-hidden="true"></span>
+          <button class="dp-cell" data-pos="mr" type="button" title="右中"></button>
+          <button class="dp-cell" data-pos="bl" type="button" title="左下"></button>
+          <button class="dp-cell" data-pos="bc" type="button" title="中下"></button>
+          <button class="dp-cell" data-pos="br" type="button" title="右下"></button>
+        </div>
+        <div class="field-card nap-row hm-stack">
+          <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_drag_handle_filled.svg" alt=""></i><span class="nap-label">偏移</span>
+          <span class="dp-scale-wrap">
+            <input type="range" id="dpOffset" min="-20" max="50" step="1" value="0" aria-label="Dock 贴边距离偏移">
+            <span class="dp-scale-val" id="dpOffsetVal">0px</span>
+          </span>
+        </div>
+      </div>
+      <!-- 三级：图标管理（托盘区：被删图标在此等待，可拖回左侧 Dock；图标元素本身在两侧间搬移，DOM 即状态） -->
+      <div class="nap-body" id="subDpIcons" hidden>
+        <div class="dp-tray-box" id="dpTrayBox"></div>
+      </div>
+      <!-- 二级：时钟 -->
+      <div class="nap-body" id="subClock" hidden>
+        <div class="field-card nap-row hm-stack">
+          <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_clock.svg" alt=""></i><span class="nap-label">沉浸时钟样式</span>
+          <div class="cs-seg" id="csSeg">
+            <button class="cs-seg-btn on" data-v="digital" type="button">数字时钟</button>
+            <button class="cs-seg-btn" data-v="analog" type="button">指针时钟</button>
+          </div>
+        </div>
+      </div>
+      <!-- 二级：提示 -->
+      <div class="nap-body" id="subToast" hidden>
+        <div class="field-card nap-row">
+          <i class="hm-ico" style="--hm:#9B6DFF"><img src="img/icon/svg/ic_public_timer.svg" alt=""></i><span class="nap-label">普通提示生命周期</span>
+          <button class="nap-ring" id="toastLifeBtn" type="button"><span class="rv">5秒</span><i class="bico ico-arrow-r"></i></button>
+        </div>
+      </div>
+      <!-- 二级：声音（个性化一级入口；此页不需要右侧预览，设置页占满整窗） -->
+      <div class="nap-body hm-sectioned" id="subSound" hidden>
+        <div class="hm-section-label">作业提示音</div>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_sound.svg" alt=""></i>
+            <span class="snd-row-main">
+              <span class="nap-label">启用作业提示音</span>
+              <span class="snd-desc">作业录入、撤销、保存成功或失败时播放提示音</span>
+            </span>
+            <button class="nap-switch on" id="sndEnable" type="button" role="switch" aria-checked="true" aria-label="启用作业提示音"><span class="nap-knob"></span></button>
+          </div>
+          <div class="field-card nap-row hm-stack snd-ctrl">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_volume_down.svg" alt=""></i>
+            <span class="nap-label">提示音音量</span>
+            <span class="dp-scale-wrap">
+              <input type="range" id="sndVol" min="0" max="100" step="1" value="50" aria-label="作业提示音音量">
+              <span class="dp-scale-val" id="sndVolVal">50%</span>
+            </span>
+          </div>
+        </div>
+        <div class="hm-section-label">音效试听</div>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_sound_filled.svg" alt=""></i>
+            <span class="nap-label">保存成功提示音</span>
+            <button class="snd-try-btn" id="sndTryOk" type="button" aria-label="试听保存成功提示音"><img src="img/icon/svg/ic_public_play.svg" alt=""><span>试听</span></button>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#E05A7B"><img src="img/icon/svg/ic_public_sound_off.svg" alt=""></i>
+            <span class="nap-label">保存失败提示音</span>
+            <button class="snd-try-btn" id="sndTryFail" type="button" aria-label="试听保存失败提示音"><img src="img/icon/svg/ic_public_play.svg" alt=""><span>试听</span></button>
+          </div>
+        </div>
+        <div class="hm-section-label">系统音量</div>
+        <div class="hm-group">
+          <div class="field-card nap-row snd-ctrl">
+            <i class="hm-ico" style="--hm:#E05A7B"><img src="img/icon/svg/ic_public_switch_audio.svg" alt=""></i>
+            <span class="snd-row-main">
+              <span class="nap-label">唤醒音乐自动调高音量</span>
+              <span class="snd-desc">午睡唤醒音乐播放前把系统音量临时调到 80%，播放结束或中断后恢复；不影响提示音。</span>
+            </span>
+            <button class="nap-switch" id="sndHijack" type="button" role="switch" aria-checked="false" aria-label="唤醒音乐自动调高音量"><span class="nap-knob"></span></button>
+          </div>
+        </div>
+      </div>
+      <!-- 二级：字体（「字体大小与间距」→ 全屏预览调整界面） -->
+      <div class="nap-body" id="subFont" hidden>
+        <div class="field-card nap-row bg-opt" id="fontSizeRow" role="button" tabindex="0">
+          <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_text.svg" alt=""></i><span class="nap-label">字体大小与间距</span>
+          <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+        </div>
+      </div>
+      <!-- 二级：数据（导出 / 导入 / 重置） -->
+      <div class="nap-body" id="subData" hidden>
+        <div class="field-card nap-row indiv-nav" data-sub="music" role="button" tabindex="0">
+          <i class="hm-ico" style="--hm:#E05A7B"><img src="img/icon/svg/ic_public_play.svg" alt=""></i><span class="nap-label">媒体库</span>
+          <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+        </div>
+        <div class="field-card nap-row indiv-nav" data-sub="gallery" role="button" tabindex="0">
+          <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_albums.svg" alt=""></i><span class="nap-label">图库</span>
+          <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+        </div>
+        <div class="field-card nap-row bg-opt" id="dataExportRow" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_arrow_up_0.svg" alt=""></i>
+          <span class="nap-label">导出 .json 配置</span>
+        </div>
+        <div class="field-card nap-row bg-opt" id="dataImportRow" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_connection.svg" alt=""></i>
+          <span class="nap-label" id="dataImportName">导入 .json 配置</span>
+        </div>
+        <div class="field-card nap-row bg-opt" id="dataResetRow" role="button" tabindex="0">
+          <i class="hm-ico"><img src="img/icon/svg/ic_public_reset.svg" alt=""></i>
+          <span class="nap-label">重置所有</span>
+        </div>
+      </div>
+      <!-- 二级：作业相关（自动化 / 存储 两个小标题，均为行内设置） -->
+      <div class="nap-body hm-sectioned" id="subHw" hidden>
+        <div class="hm-section-label">自动化</div>
+        <div class="hm-group">
+          <div class="field-card nap-row indiv-nav" data-sub="hwauto" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_time.svg" alt=""></i><span class="nap-label">自动保存</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row indiv-nav" data-sub="hwquick" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_storage.svg" alt=""></i><span class="nap-label">快速保存</span>
+            <span class="indiv-sub"><i class="bico ico-arrow-r"></i></span>
+          </div>
+        </div>
+        <div class="hm-section-label">存储</div>
+        <div class="hm-group">
+          <div class="field-card nap-row hm-stack hw-store indiv-nav" id="hwSaveDirRow" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_folder.svg" alt=""></i>
+            <span class="nap-label">默认图片保存位置</span>
+            <div class="hw-path" id="hwSaveDirVal"></div>
+          </div>
+        </div>
+      </div>
+      <!-- 三级：自动保存（每天多个时间点，到点把当天作业导出为 PNG；仿定时关机的时间点列表） -->
+      <div class="nap-body hm-sectioned" id="subHwAuto" hidden>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#36C28B"><img src="img/icon/svg/ic_public_quickstart.svg" alt=""></i><span class="nap-label">启用自动保存</span>
+            <button class="nap-switch" id="hwaEnable" type="button" aria-pressed="false"><span class="nap-knob"></span></button>
+          </div>
+        </div>
+        <div class="hm-section-label">保存时间（每天）</div>
+        <div class="hm-group">
+          <div class="sd-list" id="hwaList"></div>
+          <div class="aw-empty" id="hwaEmpty">还没有时间点，点下方添加</div>
+        </div>
+        <div class="hm-group">
+          <div class="field-card nap-row indiv-nav" id="hwaAddRow" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_add.svg" alt=""></i><span class="nap-label">添加时间点</span>
+          </div>
+        </div>
+      </div>
+      <!-- 三级：快速保存（识别唯一外接存储，插入即把当天作业写进设备根目录） -->
+      <div class="nap-body hm-sectioned" id="subHwQuick" hidden>
+        <div class="hm-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_quickstart.svg" alt=""></i><span class="nap-label">启用快速保存</span>
+            <button class="nap-switch" id="hqEnable" type="button" aria-pressed="false"><span class="nap-knob"></span></button>
+          </div>
+        </div>
+        <div class="hm-section-label">目标设备</div>
+        <div class="hm-group">
+          <div class="field-card nap-row indiv-nav" data-sub="hwquickdev" role="button" tabindex="0">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_storage.svg" alt=""></i>
+            <span class="nap-label">选择设备</span>
+            <span class="indiv-sub" id="hqDevVal">未选择</span>
+          </div>
+        </div>
+        <div class="wg-hint">插入该设备时，自动把当天作业图片保存到设备根目录。</div>
+      </div>
+      <!-- 四级：选择快速保存的目标设备（按卷序列号识别，盘符/卷标变了也能认出） -->
+      <div class="nap-body" id="subHwQuickDev" hidden>
+        <div class="hm-group" id="hqDevList"></div>
+        <div class="aw-empty" id="hqDevEmpty">未检测到可移动存储设备</div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 更多应用：关于页（紧凑居中卡片 + 应用标识 / 信息分组） -->
+  <div id="moreWrap" hidden>
+    <div id="moreSheet">
+      <button class="about-x" id="moreX" type="button" aria-label="关闭关于"><i class="bico ico-cancel"></i></button>
+      <div class="nap-title">关于此应用</div>
+      <div class="nap-body hm-about-body">
+        <div class="more-hero">
+          <div class="more-hero-icon"><img src="img/favicon.png" alt="八点艺术时钟" draggable="false"></div>
+          <div class="more-hero-text">
+            <div class="more-app">八点艺术时钟</div>
+            <div class="more-version" id="moreVer"></div>
+            <div class="more-cpr">©2027 八点工作室 保留所有权利</div>
+          </div>
+        </div>
+        <div class="hm-section-label">帮助与支持</div>
+        <div class="hm-group more-group">
+          <div class="field-card nap-row more-link" id="moreManual" role="button" tabindex="0" title="打开八点说明书及《用户协议》">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_help.svg" alt=""></i><span class="nap-label">说明书</span>
+            <span class="more-val">八点说明书及《用户协议》<i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row more-link" id="moreUpdate" role="button" tabindex="0" title="打开八点艺术时钟更新与支持页面">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_upgrade.svg" alt=""></i><span class="nap-label">更新与支持</span>
+            <span class="more-val">各版本更新与下载<i class="bico ico-arrow-r"></i></span>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_calendar.svg" alt=""></i><span class="nap-label">距首个版本</span>
+            <span class="more-val" id="moreSince"></span>
+          </div>
+          <div class="field-card nap-row more-link" id="moreDev" role="link" tabindex="0" title="查看开发者联系方式">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_contacts.svg" alt=""></i><span class="nap-label">开发者</span>
+            <span class="more-val">八点工作室<i class="bico ico-arrow-r"></i></span>
+          </div>
+        </div>
+        <div class="hm-section-label">资源与致谢</div>
+        <div class="hm-group more-group">
+          <div class="field-card nap-row">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_themes.svg" alt=""></i><span class="nap-label">SVG 图标来源</span>
+            <span class="more-val"><img class="more-logo" src="img/icon/logo/logo01@2x.png" alt="" draggable="false"><span>Harmony Design</span></span>
+          </div>
+          <div class="field-card nap-row">
+            <i class="hm-ico"><img src="img/icon/svg/ic_public_emoji.svg" alt=""></i><span class="nap-label">Emoji 表情来源</span>
+            <span class="more-val"><img class="more-logo" src="img/icon/logo/huaweilogo1.svg" alt="" draggable="false"><span>Harmony Emoji family</span></span>
+          </div>
+        </div>
+        <div class="more-note">部分内容由AI生成</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开发者联系方式：左侧 B 站分享图、右侧 QQ 群二维码（点击图片分别跳转），下方一行邮箱（点击复制） -->
+  <div id="devWrap" hidden>
+    <div id="devSheet">
+      <button class="about-x" id="devX" type="button" aria-label="关闭开发者窗口"><i class="bico ico-cancel"></i></button>
+      <div class="dev-title">联系开发者</div>
+      <div class="dev-body">
+        <a class="dev-card" id="devBili" href="https://space.bilibili.com/3546744239426061?spm_id_from=333.1007.0.0" target="_blank" rel="noopener" draggable="false">
+          <span class="dev-shot"><img src="img/share/blilbili.png" alt="哔哩哔哩：八点工作室" draggable="false"></span>
+          <span class="dev-cap"><b>哔哩哔哩</b><em>点击前往我的主页</em></span>
+        </a>
+        <a class="dev-card" id="devQq" href="https://qun.qq.com/universal-share/share?ac=1&amp;authKey=TwXcQPHabpFWl6OX1UZDDV%2BXUhCnX6uN2TBzSNc3GaWMgcuD%2BYC8YtfM2nc2uQNl&amp;busi_data=eyJncm91cENvZGUiOiIxMDU2MDgwMTQ3IiwidG9rZW4iOiIyemdCaFlJajErRkhUY0pkcXNNY0J0OEkxdEM4WExraGZwVVZCbVNneHp0SUNHTmwrL0VHdG1rNStkNkJCRmd1IiwidWluIjoiMzg3MDA5Mjk3NiJ9&amp;data=goLNFNJKjY0lPQXN_fh9oqLampETj4ELpbsuqECoY2tb_a0DnvMfQctbmNQ16yYtFdyr1_7OZz70T76Jq3GXnTlFsFMADIQizL1fSKZA1I4&amp;svctype=5&amp;tempid=h5_group_info" target="_blank" rel="noopener" draggable="false">
+          <span class="dev-shot"><img src="img/share/qq.jpg" alt="八点工作室 QQ 群二维码" draggable="false"></span>
+          <span class="dev-cap"><b>QQ 群</b><em>点击加入交流群</em></span>
+        </a>
+      </div>
+      <!-- 第三档：GitHub 开源仓库（点击前往仓库主页） -->
+      <a class="dev-mail dev-gh" id="devGh" href="https://github.com/BadianStudio-WangTongZhi/BaDianChronoArt" target="_blank" rel="noopener" draggable="false">
+        <span class="dev-mail-ico"><i class="bico ico-github"></i></span>
+        <span class="dev-mail-main">
+          <em>GitHub 开源仓库</em>
+          <b>BaDianChronoArt</b>
+        </span>
+        <span class="dev-mail-act">前往</span>
+      </a>
+      <!-- 第四档：邮箱（点击复制地址，本机不含邮件客户端也不依赖默认程序） -->
+      <button class="dev-mail" id="devMail" type="button" title="点击复制邮箱地址">
+        <span class="dev-mail-ico"><i class="bico ico-mail"></i></span>
+        <span class="dev-mail-main">
+          <em>电子邮箱</em>
+          <b>badiangongzuoshidh@163.com</b>
+        </span>
+        <span class="dev-mail-act" id="devMailAct">复制</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 关屏：全屏渐黑 + “点击以唤醒”提示渐隐，点击任意处唤醒 -->
+  <div id="offWrap" hidden>
+    <div class="off-hint">点击以唤醒</div>
+  </div>
+
+  <!-- 响度计：压暗主界面的暗幕 + 由应用图标放大展开成与菜单同大的容器 -->
+  <div id="dbShade" hidden></div>
+  <div id="dbWrap" hidden>
+    <div class="db-head"><img src="img/icon/svg/ic_public_sound.svg" alt="" draggable="false"><span>响度计</span></div>
+    <button class="about-x" id="dbX" type="button" aria-label="关闭响度计"><i class="bico ico-cancel"></i></button>
+    <div class="db-body">
+      <!-- 半圆指针表盘（SVG 刻度由 JS 生成） -->
+      <div class="db-meter" id="dbMeter" hidden>
+        <svg id="dbSvg" viewBox="0 0 300 190" aria-hidden="true"></svg>
+        <div class="db-read"><span id="dbVal">--</span><span class="db-unit">dB</span></div>
+        <div class="db-state" id="dbState">--</div>
+      </div>
+      <!-- 状态提示（权限/设备） -->
+      <div class="db-msg" id="dbMsg" hidden>
+        <div class="db-msg-t" id="dbMsgT">正在请求麦克风权限…</div>
+        <div class="db-msg-b" id="dbMsgB">用于实时测量教室音量，不会录音、不会上传</div>
+        <button class="tp-act primary" id="dbRetry" type="button" hidden>重试</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 重要日编辑器：与响度计同款容器（从图标放大展开），头部 date.png 图标 + 应用名 -->
+  <div id="impShade" hidden></div>
+  <div id="impWrap" hidden>
+    <div class="db-head"><img src="img/icon/svg/ic_public_calendar_filled.svg" alt="" draggable="false"><span>重要日编辑器</span></div>
+    <button class="about-x" id="impX" type="button" aria-label="关闭重要日"><i class="bico ico-cancel"></i></button>
+    <div class="imp-body">
+      <!-- 左栏 40%：列表（有效项 + 已失效分组）+ 圆形添加按钮 + 轮播时长按钮 -->
+      <div class="imp-col imp-col-list">
+        <div class="imp-list" id="impList"></div>
+        <div class="imp-add-row">
+          <button class="imp-add" id="impAddBtn" type="button" title="添加重要日"><img src="img/icon/svg/ic_public_add.svg" alt="" draggable="false"></button>
+          <button class="imp-add auto" id="impAutoBtn" type="button" title="自动轮播时间"><span id="impAutoVal">5秒</span></button>
+        </div>
+      </div>
+      <!-- 右栏 60%：小组件预览（带手机外框 mock，按小组件规则真实渲染） -->
+      <div class="imp-col imp-col-prev">
+        <div class="imp-prev-title">小组件预览</div>
+        <div class="imp-phone">
+          <div class="imp-phone-inner">
+            <div class="imp-prev-hint" id="impPrevHint">选择左侧重要日进行预览</div>
+            <div class="hist-pager imp-prev-pager" id="impPrevPager" hidden></div>
+          </div>
+          <div class="hist-dots imp-prev-dots" id="impPrevDots" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加/编辑重要日：与午睡同款窄窗口（右上角 ×），正方形实时预览 + 样式缩略图 + 类型分段 + 单日期主流程 + 高级折叠 -->
+  <div id="impAddWrap" hidden>
+    <div id="impAddSheet">
+      <button class="about-x" id="impAddX" type="button" aria-label="关闭"><i class="bico ico-cancel"></i></button>
+      <div class="nap-title" id="impAddTitle">添加</div>
+      <div class="nap-body hm-sectioned">
+        <!-- 顶部：正方形实时预览 + 横滑样式缩略图（对应「关于」页的应用标识卡） -->
+        <div class="imp-hero">
+          <div class="imp-preview" id="impPreview"></div>
+          <div class="imp-style-row" id="impStyleRow"></div>
+        </div>
+        <div class="hm-section-label">基本信息</div>
+        <div class="hm-group">
+          <!-- 类型分段：倒计时 / 正计时（默认倒计时） -->
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#4A7DFF"><img src="img/icon/svg/ic_public_todo.svg" alt=""></i><span class="nap-label">类型</span>
+            <div class="cs-seg" id="impModeSeg">
+              <button class="cs-seg-btn on" data-v="down" type="button">倒计时</button>
+              <button class="cs-seg-btn" data-v="up" type="button">正计时</button>
+            </div>
+          </div>
+          <!-- 事件名称 -->
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#22C3B0"><img src="img/icon/svg/ic_public_text.svg" alt=""></i><span class="nap-label">事件名称</span>
+            <input class="imp-name-input" id="impNameInput" type="text" maxlength="20" placeholder="给这个日子起个名字">
+          </div>
+          <!-- 日期（单日期主流程：倒计时选目标日 / 正计时选事件日） -->
+          <div class="field-card nap-row">
+            <i class="hm-ico" style="--hm:#FF9F45"><img src="img/icon/svg/ic_public_calendar.svg" alt=""></i><span class="nap-label" id="impDateLabel">目标日</span>
+            <button class="nap-ring" id="impDateBtn" type="button"><span class="rv">--</span><i class="bico ico-arrow-r"></i></button>
+          </div>
+          <!-- 高级（默认折叠）：区间另一日期 + 置顶开关；与上面同组，展开即多两行 -->
+          <div class="imp-adv">
+            <button class="imp-adv-toggle" id="impAdvToggle" type="button"><span>高级</span><i class="bico ico-arrow-r"></i></button>
+            <div class="imp-adv-body" id="impAdvBody" hidden>
+              <div class="field-card nap-row">
+                <i class="hm-ico"><img src="img/icon/svg/ic_public_calendar.svg" alt=""></i><span class="nap-label" id="impAdvDateLabel">开始日</span>
+                <button class="nap-ring" id="impAdvDateBtn" type="button"><span class="rv">--</span><i class="bico ico-arrow-r"></i></button>
+              </div>
+              <div class="field-card nap-row">
+                <i class="hm-ico"><img src="img/icon/svg/ic_public_topping.svg" alt=""></i><span class="nap-label">置顶</span>
+                <button class="nap-switch" id="impPin" type="button" aria-pressed="false"><span class="nap-knob"></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 底部操作栏：与「自动展示」的加号栏同一位置（贴在面板底部） -->
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="impAddCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="impAddOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 重要日日期滚轮：年 / 月 / 日 三列（闰年自动 2 月 29 日），开始/截止两卡页 -->
+  <div class="tp-overlay" id="impDateOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择日期">
+      <div class="tp-seg">
+        <button class="tp-seg-btn on" data-who="start" type="button">
+          <span>开始</span><b id="iDpSegStart">----</b>
+        </button>
+        <button class="tp-seg-btn" data-who="end" type="button">
+          <span>截止</span><b id="iDpSegEnd">----</b>
+        </button>
+      </div>
+      <div class="wp-cols" id="iDpCols">
+        <div class="wp-col" id="iDpYear"></div>
+        <div class="wp-col" id="iDpMonth"></div>
+        <div class="wp-col" id="iDpDay"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">年</span><span class="u-sep"></span><span class="u-col">月</span><span class="u-sep"></span><span class="u-col">日</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="iDpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="iDpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示词编辑弹窗：开始/结束两卡页，各一文本框 + 预设 -->
+  <div class="tp-overlay" id="napMsgOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="编辑提示词">
+      <div class="tp-seg">
+        <button class="tp-seg-btn on" data-who="start" type="button"><span>开始</span></button>
+        <button class="tp-seg-btn" data-who="end" type="button"><span>结束</span></button>
+      </div>
+      <textarea class="msg-text" id="msgStartText" maxlength="60" rows="2" spellcheck="false" placeholder="在此输入开始提示词"></textarea>
+      <textarea class="msg-text" id="msgEndText" maxlength="60" rows="2" spellcheck="false" placeholder="在此输入结束提示词" hidden></textarea>
+      <button class="msg-preset" id="msgPresetBtn" type="button">使用预设</button>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="msgCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="msgOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 生命周期编辑弹窗：仅开始（结束按音乐时长自动计算） -->
+  <div class="tp-overlay" id="napLifeOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="设置生命周期">
+      <div class="life-cols">
+        <div class="life-col">
+          <span class="life-col-t">开始</span>
+          <div class="life-page">
+            <button class="life-step" id="lifeStartMinus" type="button">−</button>
+            <span class="life-val" id="lifeStartVal">15</span>
+            <button class="life-step" id="lifeStartPlus" type="button">＋</button>
+          </div>
+          <span class="life-unit">秒</span>
+        </div>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="lifeCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="lifeOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 普通提示生命周期编辑弹窗：1~15 整秒 -->
+  <div class="tp-overlay" id="toastLifeOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="设置普通提示生命周期">
+      <div class="life-cols">
+        <div class="life-col">
+          <span class="life-col-t">生命周期</span>
+          <div class="life-page">
+            <button class="life-step" id="tLifeMinus" type="button">−</button>
+            <span class="life-val" id="tLifeVal">5</span>
+            <button class="life-step" id="tLifePlus" type="button">＋</button>
+          </div>
+          <span class="life-unit">秒</span>
+        </div>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="tLifeCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="tLifeOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 重要日自动轮播时间编辑弹窗：2~60 整秒 -->
+  <div class="tp-overlay" id="impAutoOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="设置自动轮播时间">
+      <div class="life-cols">
+        <div class="life-col">
+          <span class="life-col-t">轮播间隔</span>
+          <div class="life-page">
+            <button class="life-step" id="impAutoMinus" type="button">−</button>
+            <span class="life-val" id="impAutoNew">5</span>
+            <button class="life-step" id="impAutoPlus" type="button">＋</button>
+          </div>
+          <span class="life-unit">秒</span>
+        </div>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="impAutoCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="impAutoOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示铃声选择弹窗：开始/结束两卡页 + 每行试听 + 音量滑块 -->
+  <div class="tp-overlay" id="napRingOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择提示铃声">
+      <div class="tp-seg" id="ringSeg">
+        <button class="tp-seg-btn on" data-who="start" type="button"><span>开始</span></button>
+        <button class="tp-seg-btn" data-who="end" type="button"><span>结束</span></button>
+      </div>
+      <div class="ring-list" id="ringListStart"></div>
+      <div class="ring-list" id="ringListEnd" hidden></div>
+      <div class="ring-vol">
+        <span class="ring-vol-t">音量</span>
+        <input type="range" id="ringVolSlider" min="20" max="100" step="1" value="80" aria-label="音量">
+        <span class="ring-vol-v" id="ringVolVal">80%</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="ringCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="ringOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 闹钟重复选择弹层：周一~周日多选 + 仅一次（都不选即仅一次） -->
+  <div class="tp-overlay" id="alRepeatOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择重复">
+      <div class="tp-title">重复</div>
+      <div class="dp-presets al-days" id="alDaysWrap"></div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="alRepCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="alRepOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 闹钟铃声选择弹层：aud 文件夹下的两个 WAV，单选 + 试听 -->
+  <div class="tp-overlay" id="alRingOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择闹钟铃声">
+      <div class="tp-title">闹钟铃声</div>
+      <div class="ring-list" id="alRingList"></div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="alRingCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="alRingOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 闹钟内容编辑弹层：闹钟名 + 提示内容（两者都不允许留空） -->
+  <div class="tp-overlay" id="alInfoOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="编辑闹钟内容">
+      <div class="tp-title">闹钟内容</div>
+      <input class="msg-text" id="alNameIn" maxlength="20" spellcheck="false" placeholder="闹钟名，如：早上好">
+      <textarea class="msg-text" id="alMsgIn" maxlength="60" rows="2" spellcheck="false" placeholder="提示内容，如：起床啦"></textarea>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="alInfoCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="alInfoOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 闹钟时间选择弹层：项目通用滚轮（单时间点，无开始/结束分段） -->
+  <div class="tp-overlay" id="alTpOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择闹钟时间">
+      <div class="tp-title">闹钟时间</div>
+      <div class="wp-cols" id="alTpCols">
+        <div class="wp-col" id="alTpHour"></div>
+        <div class="wp-colon">:</div>
+        <div class="wp-col" id="alTpMin"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">时</span><span class="u-sep"></span><span class="u-col">分</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="alTpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="alTpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 定时关机：时间选择弹层（单时间点，项目通用滚轮） -->
+  <div class="tp-overlay" id="sdTpOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择关机时间">
+      <div class="tp-title">关机时间</div>
+      <div class="wp-cols" id="sdTpCols">
+        <div class="wp-col" id="sdTpHour"></div>
+        <div class="wp-colon">:</div>
+        <div class="wp-col" id="sdTpMin"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">时</span><span class="u-sep"></span><span class="u-col">分</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="sdTpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="sdTpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 定时关机：每周执行日多选（都不选 = 每天） -->
+  <div class="tp-overlay" id="sdRepeatOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择每周执行日">
+      <div class="tp-title">每周执行</div>
+      <div class="dp-presets al-days" id="sdDaysWrap"></div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="sdRepCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="sdRepOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 定时关机：提醒时刻多选（默认前 5 分钟，可多选） -->
+  <div class="tp-overlay" id="sdRemindOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择关机提醒">
+      <div class="tp-title">关机提醒</div>
+      <div class="sd-remind-note">可多选。到时间后弹出提醒，右上角同步显示关机倒计时。</div>
+      <div class="dp-presets al-days" id="sdRemindWrap"></div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="sdRemCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="sdRemOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 闹钟链接铃声：系统文件选择器（MP3/FLAC/WAV，≤20MB，≤1 分钟） -->
+  <input type="file" id="alLinkFile" accept=".mp3,.flac,.wav" hidden>
+  <!-- 链接图片：系统文件选择器（画报模式背景） -->
+  <input type="file" id="bgLinkFile" accept=".jpg,.jpeg,.png" hidden>
+  <!-- 数据导入：系统文件选择器（.json 配置文件） -->
+  <input type="file" id="dataImportFile" accept=".json,application/json" hidden>
+  <input type="file" id="hwImpFile" accept=".hm8" hidden>
+
+  <!-- 数据操作警告弹窗（导入覆盖 / 重置清空，二次确认） -->
+  <div class="tp-overlay" id="dataConfirm" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="操作确认">
+      <div class="tp-title" id="dcTitle">警告</div>
+      <div class="nap-link-lost-text" id="dcText"></div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="dcCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="dcOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作业图片保存失败：左「另存为」+ 右「重试」（重试为强调主按钮） -->
+  <div class="tp-overlay" id="hwSaveErr" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="作业图片保存失败">
+      <div class="tp-title">保存失败</div>
+      <div class="nap-link-lost-text" id="hseText"></div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="hseSaveAs" type="button"><i class="bico ico-hw-dl"></i>另存为</button>
+        <button class="tp-act primary" id="hseRetry" type="button"><i class="bico ico-refresh"></i>重试</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 午睡唤醒视频播放器：全屏覆盖 + 底部 .btn-cluster（无高斯模糊省性能） -->
+  <div id="napVideoLayer" hidden>
+    <video id="napVideo" playsinline></video>
+    <!-- 长按拖动进度时的底部细条指示 -->
+    <div id="napVideoSeekBar"><div class="fill"></div></div>
+    <!-- 左组：关闭 / 后退 / 暂停 / 前进 -->
+    <div class="btn-cluster cluster-left">
+      <button class="exit-btn" id="nvClose" type="button"><i class="bico ico-close"></i><span class="eb-t">关闭</span></button>
+      <button class="exit-btn" id="nvBack" type="button"><i class="bico ico-back"></i><span class="eb-t">后退</span></button>
+      <button class="exit-btn nv-toggle-play" id="nvPlay" type="button"><i class="bico ico-play-s"></i><span class="eb-t">播放</span></button>
+      <button class="exit-btn" id="nvFwd" type="button"><i class="bico ico-next"></i><span class="eb-t">前进</span></button>
+    </div>
+    <!-- 右组：音量 -->
+    <div class="btn-cluster cluster-right">
+      <button class="exit-btn nv-toggle-vol" id="nvVolBtn" type="button"><i class="bico ico-sound-on"></i><span class="eb-t">音量</span></button>
+    </div>
+    <!-- 音量滑块浮层（点击音量按钮或滚轮调节时显示） -->
+    <div id="nvVolPopup" hidden>
+      <div class="nv-vol-rot">
+        <input type="range" id="nvVolSlider" min="0" max="100" step="1" value="80">
+      </div>
+    </div>
+  </div>
+
+  <!-- 午睡时间选择弹窗：同考试滚轮，但居中 -->
+  <div class="tp-overlay" id="napTpOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择午睡时间">
+      <div class="tp-seg">
+        <button class="tp-seg-btn on" data-who="start" type="button">
+          <span>开始</span><b id="nTpSegStart">12:15</b>
+        </button>
+        <button class="tp-seg-btn" data-who="end" type="button">
+          <span>结束</span><b id="nTpSegEnd">12:45</b>
+        </button>
+      </div>
+      <div class="wp-cols" id="nTpCols">
+        <div class="wp-col" id="nTpHour"></div>
+        <div class="wp-colon">:</div>
+        <div class="wp-col" id="nTpMin"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">时</span><span class="u-sep"></span><span class="u-col">分</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="nTpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="nTpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自动展示：新增时段的滚轮选择弹层（考试时间同款：开始/结束两卡页 + 时/分列，居中） -->
+  <div class="tp-overlay" id="awTpOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择时段">
+      <div class="tp-seg">
+        <button class="tp-seg-btn on" data-who="start" type="button">
+          <span>开始</span><b id="aTpSegStart">08:00</b>
+        </button>
+        <button class="tp-seg-btn" data-who="end" type="button">
+          <span>结束</span><b id="aTpSegEnd">09:00</b>
+        </button>
+      </div>
+      <div class="wp-cols" id="aTpCols">
+        <div class="wp-col" id="aTpHour"></div>
+        <div class="wp-colon">:</div>
+        <div class="wp-col" id="aTpMin"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">时</span><span class="u-sep"></span><span class="u-col">分</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="aTpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="aTpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 考试设置窗口 -->
+  <div class="exam-panel" id="examPanel" hidden>
+    <div class="exam-tabs">
+      <button class="exam-tab on" id="tabNow" type="button">即刻</button>
+      <button class="exam-tab" id="tabPreset" type="button">预设</button>
+    </div>
+
+    <!-- 即刻 -->
+    <div id="paneNow">
+      <div class="field-card">
+        <div class="field-label">考试科目</div>
+        <div class="subj-row" id="subjRow">
+          <button class="subj-chip" type="button">语文</button>
+          <button class="subj-chip" type="button">数学</button>
+          <button class="subj-chip" type="button">英语</button>
+          <button class="subj-chip" type="button">物理</button>
+          <button class="subj-chip" type="button">化学</button>
+          <button class="subj-chip custom" type="button" id="subjCustomBtn">
+            <input type="text" id="subjCustomInput" placeholder="其他…">
+          </button>
+        </div>
+        <label class="switch" id="dualSwitch">
+          <span class="switch-track"><span class="switch-knob"></span></span>
+          <span>是否双科</span>
+        </label>
+      </div>
+
+      <div class="field-card">
+        <div class="field-label">考试时长</div>
+        <div class="time-row">
+          <button class="step-btn" id="timeMinus" type="button">−</button>
+          <button class="time-val" id="timeVal" type="button" title="点击精细调节">60分钟</button>
+          <button class="step-btn" id="timePlus" type="button">＋</button>
+        </div>
+      </div>
+
+      <button class="exit-btn btn-primary" id="examStart" type="button" style="width:100%; justify-content:center; text-align:center;"><i class="bico ico-play"></i>立刻开始</button>
+    </div>
+
+    <!-- 预设 -->
+    <div id="panePreset" hidden>
+      <div class="field-card">
+        <div class="field-label">考试科目</div>
+        <div class="subj-row" id="subjRow2">
+          <button class="subj-chip" type="button">语文</button>
+          <button class="subj-chip" type="button">数学</button>
+          <button class="subj-chip" type="button">英语</button>
+          <button class="subj-chip" type="button">物理</button>
+          <button class="subj-chip" type="button">化学</button>
+          <button class="subj-chip" type="button">政治</button>
+          <button class="subj-chip" type="button">历史</button>
+          <button class="subj-chip" type="button">地理</button>
+          <button class="subj-chip" type="button">生物</button>
+          <button class="subj-chip custom" type="button" id="subjCustomBtn2">
+            <input type="text" id="subjCustomInput2" placeholder="其他…">
+          </button>
+        </div>
+        <label class="switch" id="dualSwitch2">
+          <span class="switch-track"><span class="switch-knob"></span></span>
+          <span>是否双科</span>
+        </label>
+      </div>
+
+      <div class="field-card">
+        <div class="field-label">考试时间（点击时间设置）</div>
+        <div class="time-range">
+          <button class="time-field" id="pStartBtn" type="button">
+            <span class="tf-tag">开始</span>
+            <span class="tf-val" id="pStartText">08:00</span>
+          </button>
+          <span class="range-sep">至</span>
+          <button class="time-field" id="pEndBtn" type="button">
+            <span class="tf-tag">结束</span>
+            <span class="tf-val" id="pEndText">10:00</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="field-card" id="paperCard" hidden>
+        <div class="field-label">试卷信息</div>
+        <div id="paperArea"></div>
+      </div>
+
+      <input type="hidden" id="pStart" value="08:00">
+      <input type="hidden" id="pEnd" value="10:00">
+
+      <button class="exit-btn btn-primary" id="presetStart" type="button" style="width:100%; justify-content:center; text-align:center;"><i class="bico ico-play"></i>开始</button>
+    </div>
+  </div>
+
+  <!-- 时间滑动选择弹层：开始 / 结束 共用 -->
+  <div class="tp-overlay" id="tpOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="选择考试时间">
+      <div class="tp-seg">
+        <button class="tp-seg-btn on" data-who="start" type="button">
+          <span>开始</span><b id="tpSegStart">08:00</b>
+        </button>
+        <button class="tp-seg-btn" data-who="end" type="button">
+          <span>结束</span><b id="tpSegEnd">10:00</b>
+        </button>
+      </div>
+      <div class="wp-cols" id="wpCols">
+        <div class="wp-col" id="wpHour"></div>
+        <div class="wp-colon">:</div>
+        <div class="wp-col" id="wpMin"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">时</span><span class="u-sep"></span><span class="u-col">分</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="tpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="tpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 时长精细调节弹层：预设档位 + 时/分滚轮 -->
+  <div class="tp-overlay" id="durOverlay" hidden>
+    <div class="tp-dialog" role="dialog" aria-modal="true" aria-label="考试时长">
+      <div class="dp-presets">
+        <button class="dp-chip" data-sec="300" type="button">5分钟</button>
+        <button class="dp-chip" data-sec="600" type="button">10分钟</button>
+        <button class="dp-chip" data-sec="1200" type="button">20分钟</button>
+        <button class="dp-chip" data-sec="1800" type="button">30分钟</button>
+        <button class="dp-chip" data-sec="3600" type="button">1小时</button>
+      </div>
+      <div class="wp-cols" id="dpCols">
+        <div class="wp-col" id="dpH"></div>
+        <div class="wp-colon">:</div>
+        <div class="wp-col" id="dpM"></div>
+        <div class="wp-marker"></div>
+      </div>
+      <div class="wp-units">
+        <span class="u-col">时</span><span class="u-sep"></span><span class="u-col">分</span>
+      </div>
+      <div class="tp-actions">
+        <button class="tp-act ghost" id="dpCancel" type="button"><i class="bico ico-cancel"></i>取消</button>
+        <button class="tp-act primary" id="dpOk" type="button"><i class="bico ico-ok"></i>确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 左上角考试信息（预设模式） -->
+  <div class="exam-info" id="examInfo" hidden></div>
+
+  <!-- 四时壁纸：同一景物按天空亮度 0(最暗)~3(最亮) 四层堆叠，
+       运行时按北京日出/正午/日落把当前时间映射为连续亮度值，
+       相邻两层交叉重叠渐变（每分钟更新一次，CSS 短过渡无感衔接） -->
+  <div class="bg-layer" id="bgLayer">
+    <div class="bg-frame" id="bgF0"></div>
+    <div class="bg-frame" id="bgF1"></div>
+    <div class="bg-frame" id="bgF2"></div>
+    <div class="bg-frame" id="bgF3"></div>
+  </div>
+
+  <div class="veil"></div>
+
+  <div id="toastRoot"></div>
+
+  <!-- 关机前一分钟警告层：模糊压暗整屏，正中白字粗体提示，下方延长 / 取消 -->
+  <div id="sdWarn" hidden>
+    <div class="sd-warn-main">
+      <div class="sd-warn-text">此电脑将在一分钟后关机，请尽快保存工作。</div>
+      <div class="sd-warn-actions">
+        <button class="tp-act primary" id="sdWarnDelay" type="button">延长10分钟</button>
+        <button class="tp-act ghost" id="sdWarnCancel" type="button">取消关机任务</button>
+      </div>
+    </div>
+    <!-- 左右下角胶囊关闭：只收起这层提示，不妨碍继续保存；关机倒计时仍会照常进行 -->
+    <button class="exit-btn sd-warn-close sd-warn-close-l" id="sdWarnCloseL" type="button"><i class="bico ico-close"></i><span class="eb-t">关闭</span></button>
+    <button class="exit-btn sd-warn-close sd-warn-close-r" id="sdWarnCloseR" type="button"><i class="bico ico-close"></i><span class="eb-t">关闭</span></button>
+  </div>
+
+  <!-- 顶部居中胶囊提示：轻量级操作反馈，不压暗屏幕 -->
+  <div id="snackRoot"></div>
+  <!-- 左侧 1/4 处胶囊提示：作业编辑界面（纸片人站左侧）专用 -->
+  <div id="snackRootL"></div>
+
+  <!-- 作业编辑退出确认：同考试时间弹窗主体，左下角停靠；绿色「不退出」/「确认退出」 -->
+  <div class="tp-overlay" id="hwQuitConfirm" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="退出确认">
+      <div class="hw-qc-msg">
+        <img class="hw-qc-warn" src="img/icon/svg/ic_public_error.svg" alt="" draggable="false">
+        <span>退出此界面后你将丢失你刚才的数据</span>
+      </div>
+      <div class="tp-actions">
+        <button type="button" class="tp-act primary" id="hwQcStay">不退出</button>
+        <button type="button" class="tp-act ghost hw-qc-btn" id="hwQcOk">
+          <img src="img/icon/svg/ic_public_quit.svg" alt="" draggable="false"><span>确认退出</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作业清空确认：居中弹窗；再点 9 键帽（或红色「删除」）执行，点遮罩/取消退出 -->
+  <div class="tp-overlay" id="hwWipeConfirm" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="清空本科">
+      <div class="hw-wipe-title">清空本科</div>
+      <div class="nap-link-lost-text">请再次点击 <span class="hw-wipe-key">9</span> 以清空</div>
+      <div class="tp-actions">
+        <button type="button" class="tp-act ghost" id="hwWipeCancel">取消</button>
+        <button type="button" class="tp-act danger" id="hwWipeOk">删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作业重置全部确认：居中弹窗；只有把滑杆拖到尽头松手才执行重置（无按键路径）；任意按键/点遮罩取消 -->
+  <div class="tp-overlay" id="hwResetConfirm" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="重置全部">
+      <div class="hw-wipe-title">重置全部</div>
+      <div class="nap-link-lost-text">该日全部科目的作业都将被清空</div>
+      <div class="hw-slide" id="hwSlide">
+        <div class="hw-slide-fill" id="hwSlideFill"></div>
+        <span class="hw-slide-text" id="hwSlideText">滑动以重置</span>
+        <div class="hw-slide-thumb" id="hwSlideThumb">
+          <img src="img/icon/svg/ic_public_arrow_right.svg" alt="" draggable="false">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 非今日日期补录确认：选完科目但选中日不是今天时弹出；左灰「继续补录」/ 右绿「返回今日」 -->
+  <div class="tp-overlay" id="hwDateAsk" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="确认日期">
+      <div class="hw-wipe-title">确认日期</div>
+      <div class="nap-link-lost-text" id="hwDateAskMsg"></div>
+      <div class="tp-actions">
+        <button type="button" class="tp-act ghost" id="hwDateAskKeep">继续补录</button>
+        <button type="button" class="tp-act primary" id="hwDateAskToday">返回今日</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 作业导入：用 .hm8 覆盖全部作业缓存前的慎重确认（居中） -->
+  <div class="tp-overlay" id="hwImpConfirm" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="导入作业">
+      <div class="hw-wipe-title">导入作业</div>
+      <div class="nap-link-lost-text" id="hwImpMsg"></div>
+      <div class="tp-actions">
+        <button type="button" class="tp-act ghost" id="hwImpCancel">取消</button>
+        <button type="button" class="tp-act danger" id="hwImpOk">覆盖导入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 资源校验（手动触发：工程菜单「校验资源」）：缺文件时弹出，底部只有一个「跳过」按钮 -->
+  <div class="tp-overlay" id="resMissing" hidden>
+    <div class="tp-dialog" role="alertdialog" aria-modal="true" aria-label="资源缺失">
+      <div class="res-title">资源缺失</div>
+      <div class="res-sub" id="resMissingSub"></div>
+      <div class="res-list" id="resMissingList"></div>
+      <button type="button" class="nap-link-lost-btn" id="resMissingSkip">跳过</button>
+    </div>
+  </div>
+
+  <!-- 考试铃声 -->
+  <audio id="alarm05" src="aud/Alarm05.wav" preload="auto"></audio>
+  <audio id="alarm02" src="aud/Alarm02.wav" preload="auto"></audio>
+
+  <svg class="clock" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 文字形状遮罩：黑色底 + 白色文字 -->
+      <mask id="textMask" maskUnits="objectBoundingBox"
+            x="-50%" y="-50%" width="200%" height="200%">
+        <rect x="0" y="0" width="100%" height="100%" fill="black"/>
+        <text id="maskText" class="clock-text"
+              x="50%" y="50%" text-anchor="middle" dominant-baseline="central">
+          <tspan id="mHM">00:00</tspan><tspan id="mSec" class="sec" dy="0.35em">:00</tspan>
+        </text>
+      </mask>
+
+      <!-- 数字整体浮起投影：近小、远大两层（模糊提亮由 #bgImage 的 CSS filter 完成） -->
+      <filter id="drops" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="18" stdDeviation="14"
+                      flood-color="#000000" flood-opacity="0.35"/>
+        <feDropShadow dx="0" dy="50" stdDeviation="40"
+                      flood-color="#000000" flood-opacity="0.30"/>
+      </filter>
+    </defs>
+
+    <g id="gMain" filter="url(#drops)">
+      <g id="fillGroup" mask="url(#textMask)">
+        <!-- href 由脚本在确认可加载后设置，JPG→PNG 逐级降级 -->
+        <image id="bgImage" x="0" y="0" width="100%" height="100%"
+               preserveAspectRatio="xMidYMid slice"/>
+      </g>
+      <text id="strokeText" class="clock-text t-stroke"
+            x="50%" y="50%" text-anchor="middle" dominant-baseline="central">
+        <tspan id="sHM">00:00</tspan><tspan id="sSec" class="sec" dy="0.35em">:00</tspan>
+      </text>
+    </g>
+  </svg>
+
+  <!-- 考试模式专用时钟：黑底模拟指针表盘（JS 注入） -->
+  <div class="exam-clock" id="examClock"></div>
+  <!-- 沉浸模式指针时钟（个性化设置切换，JS 注入） -->
+  <div class="exam-clock imm-clock" id="immClock"></div>
+
+  <!-- 实况胶囊：程序内图层（跟随主窗口显示，不单独开置顶窗口） -->
+  <div id="lcCapsule" data-mode="hidden" data-tone="cool">
+    <div class="lc-dot"></div>
+    <div class="lc-pill">
+      <svg class="lc-ring" viewBox="0 0 28 28" aria-hidden="true">
+        <circle class="lc-ring-bg" cx="14" cy="14" r="12"></circle>
+        <circle class="lc-ring-fg" id="lcRing" cx="14" cy="14" r="12"></circle>
+      </svg>
+      <span class="lc-ico" id="lcIco"></span>
+      <span class="lc-title" id="lcTitle"></span>
+    </div>
+    <div class="lc-sub" id="lcSub"></div>
+  </div>
+
+<script src="js/suntimes.js"></script>
+<script src="js/app.js?v=20270101a"></script>
+</body>
+</html>

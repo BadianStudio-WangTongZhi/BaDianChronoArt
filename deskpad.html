@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>桌面 Dock</title>
+<style>
+  /* 桌面层小窗：仿主界面 macOS Dock 的玻璃胶囊（窗口透明，壁纸透出，故不用 backdrop-filter） */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  /* 胶囊主体 */
+  .dp-dock {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 7px 9px;
+    /* 贴边距离 --dp-off = 20px + 偏移滑杆值：胶囊距最近边（任务栏/屏幕边缘）的悬浮间隙。
+       大阴影向下溢出窗口的部分正好被任务栏（层级高于桌面层窗）盖住，裁切口不可见 */
+    margin-bottom: var(--dp-off, 20px);
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    background: rgba(18, 20, 26, 0.62);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  }
+  /* 折叠态：外层玻璃框整体消失，只留白色小条（悬浮高度不变，原地收缩） */
+  body.dp-folded .dp-dock {
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* 应用区：折叠时宽度与透明度一起收（max-width 过渡实现平滑收缩）。
+     Dock 不做任何悬停放大：容器不需要呼吸区/裁切余量，透明窗按胶囊本体判定点击穿透 */
+  .dp-apps {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    max-width: 280px;
+    opacity: 1;
+    transition: max-width 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                gap 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    /* 容器本身不拦截鼠标：命中判定只认胶囊与图标本身 */
+    pointer-events: none;
+  }
+  body.dp-folded .dp-apps {
+    max-width: 0;
+    opacity: 0;
+    gap: 0;
+  }
+
+  /* 图标键位：固定 40px，不做悬停放大（放大动画已按要求删除，
+     只保留「按下缩小变暗」的物理反馈） */
+  .dp-item {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 40px;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    pointer-events: auto;
+    /* 触屏：去掉双击缩放与点击高亮，保证单击一次就生效 */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* 波动进行中关掉键位/图标过渡：逐帧直接跟随鼠标（苹果式跟手），离开时恢复过渡弹回 */
+  /* 彩色圆角遮罩底板 + 反白图标：仿主界面 Dock 的 macOS 应用图标样式 */
+  .dp-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    transform-origin: 50% 100%;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), filter 0.18s ease;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  }
+  /* 唯一的交互反馈（鼠标/触摸/触控笔通用）：按下时图标缩小并压暗，像被按下去 */
+  .dp-item.dp-press .dp-ico {
+    transform: scale(0.86);
+    filter: brightness(0.76);
+    transition-duration: 0.1s, 0.1s;
+  }
+  .dp-win.dp-press { transform: scale(0.88); filter: brightness(0.78); }
+  .dp-ico img {
+    width: 22px;
+    height: 22px;
+    filter: invert(1);
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+  .dp-t-clock { background: linear-gradient(160deg, #35B891, #1D7F63); } /* 时钟：品牌绿 */
+  .dp-t-hw    { background: linear-gradient(160deg, #4C9BFF, #2263C8); } /* 作业：蓝 */
+  .dp-t-edit  { background: linear-gradient(160deg, #FF9F45, #D96C1F); } /* 编辑作业：橙 */
+  /* 文件管理：dock-file.svg 自带 macOS 蓝渐变圆角底，不铺底板底色、不反白，整图直出 */
+  .dp-t-file { background: none; box-shadow: none; }
+  .dp-t-file img { width: 100%; height: 100%; filter: none; }
+  .dp-t-task { background: linear-gradient(160deg, #A98BFF, #6C4BD8); } /* 多任务：紫（任务视图四宫格） */
+
+  /* ---------- 最小化窗口缩略图：仿 macOS Dock 的窗口小卡 ---------- */
+  .dp-min {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 0 2px;
+    pointer-events: none;
+    perspective: 700px; /* 缩略图入场时轻微 3D 落地感 */
+  }
+  .dp-min:empty { display: none; }
+  .dp-min.has-win {
+    margin-left: 2px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .dp-win {
+    position: relative;
+    flex: none;
+    width: 56px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+    pointer-events: auto;
+    transform-origin: 50% 100%;
+    backface-visibility: hidden;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 新最小化窗口落进 Dock：轻微 3D 翻转 + 弹一下，提示“已经收在这里” */
+  .dp-win.dp-win-enter { animation: dp-win-drop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.12) both; }
+  @keyframes dp-win-drop {
+    0% { opacity: 0; transform: translate3d(0, -22px, -30px) rotateX(30deg) scale(1.12); }
+    55% { opacity: 1; transform: translate3d(0, 3px, 0) rotateX(-5deg) scale(0.985); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) rotateX(0deg) scale(1); }
+  }
+  /* Dock 整体轻轻亮一下，作为到达反馈 */
+  .dp-dock.dp-arrive { animation: dp-dock-arrive 0.48s ease; }
+  @keyframes dp-dock-arrive {
+    0%, 100% { filter: brightness(1); }
+    38% { filter: brightness(1.16); }
+  }
+  /* 全屏飞入过场进行中：Dock 里的新缩略图先隐藏，等截图飞到位再淡入 */
+  .dp-win.dp-win-await {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dp-win.dp-win-land { animation: dp-win-land 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+  @keyframes dp-win-land {
+    0% { opacity: 0; transform: translateY(5px) scale(0.65); }
+    65% { opacity: 1; transform: translateY(-1px) scale(1.04); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .dp-win:hover { transform: translateY(-2px) scale(1.06); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
+  /* 无悬停能力的设备（触屏）：屏蔽 hover 抬起，避免触摸后残留「假悬停」态 */
+  @media (hover: none), (pointer: coarse) {
+    .dp-win:hover { transform: none; }
+  }
+  .dp-win .dp-win-shot {
+    display: block; width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .dp-win .dp-win-fallback {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .dp-win .dp-win-fallback img { width: 24px; height: 24px; object-fit: contain; }
+  /* 窗口右下角应用图标：macOS Dock 预览同款角标 */
+  .dp-win .dp-win-badge {
+    position: absolute; right: 1px; bottom: 1px;
+    width: 14px; height: 14px;
+    border-radius: 4px;
+    background: #15171d;
+    padding: 1px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  }
+  .dp-win .dp-win-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  body.dp-folded .dp-min { display: none; }
+  body.dp-vert .dp-min { flex-direction: column; align-items: center; }
+  body.dp-vert .dp-min.has-win {
+    margin-left: 0;
+    padding-left: 2px;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    margin-top: 2px;
+    padding-top: 10px;
+  }
+
+  /* 右侧收缩钮：白底圆形 + 灰色箭头帽（只有尖没有杆，arrow_up_0 旋转使用） */
+  .dp-fold {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: #f2f3f5;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                background-color 0.25s ease,
+                width 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                border-radius 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* 折叠态：圆钮压扁成一小条横胶囊，只留向上的箭头帽 */
+  body.dp-folded .dp-fold {
+    width: 54px;
+    height: 20px;
+    border-radius: 10px;
+  }
+  .dp-fold:hover { background: #ffffff; }
+  .dp-fold:active { transform: scale(0.92); }
+  .dp-chev {
+    width: 13px;
+    height: auto;
+    opacity: 0.55; /* 黑色箭头 55% 不透明度 = 白底上的灰 */
+    transform: rotate(180deg); /* 展开态：箭头朝下（缩小） */
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+  body.dp-folded .dp-chev { transform: rotate(0deg); } /* 折叠态：箭头朝上（展开） */
+
+  /* 代替任务栏：右侧白色缩小圆钮不显示（Dock 常驻展开） */
+  body.dp-replace .dp-fold { display: none; }
+
+  /* 折叠/展开时外框的尺寸、底色、描边、阴影整体平滑过渡 */
+  .dp-dock {
+    transition: padding 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                gap 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                margin-top 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                margin-bottom 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                margin-left 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                margin-right 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                background-color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.dp-folded .dp-dock { gap: 0; }
+
+  /* 顶部三位置（tl/tc/tr）：胶囊贴窗口顶边悬浮，阴影翻向上方 */
+  body.dp-at-top { align-items: flex-start; }
+  body.dp-at-top .dp-dock {
+    margin-bottom: 0;
+    margin-top: var(--dp-off, 20px);
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  }
+  /* 左右贴边（tl/ml/bl 与 tr/mr/br）：胶囊贴窗口左右缘，四角位置横纵两个方向
+     同时按 --dp-off 离开屏幕边缘；竖排 ml/mr 靠此实现距屏幕左右缘的距离 */
+  body.dp-at-l { justify-content: flex-start; }
+  body.dp-at-l .dp-dock { margin-left: var(--dp-off, 20px); }
+  body.dp-at-r { justify-content: flex-end; }
+  body.dp-at-r .dp-dock { margin-right: var(--dp-off, 20px); }
+
+  /* 触屏：窗口只包住胶囊本体，阴影换成紧凑一档，避免在窗口边缘被裁出硬边 */
+  body.dp-touch .dp-dock {
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  }
+  body.dp-touch.dp-at-top .dp-dock {
+    box-shadow: 0 -5px 12px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  }
+
+  /* 智能竖排：主进程按 ml/mr 位置给 body 挂 dp-vert（右侧另挂 dp-side-r），
+     Dock 图标竖列、折叠沿高度收、白条变竖胶囊、收缩箭头改指屏幕内侧（与设置页预览同款逻辑） */
+  body.dp-vert { align-items: center; }
+  body.dp-vert .dp-dock { flex-direction: column; align-items: center; margin-bottom: 0; }
+  body.dp-vert .dp-apps {
+    flex-direction: column; align-items: center;
+    max-width: none; max-height: 294px;
+    transition: max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                gap 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.dp-vert.dp-folded .dp-apps {
+    max-width: none; max-height: 0; opacity: 0; gap: 0;
+  }
+  body.dp-vert .dp-item { align-items: center; }
+  body.dp-vert .dp-ico { transform-origin: 50% 50%; }
+  body.dp-vert.dp-folded .dp-fold { width: 20px; height: 54px; border-radius: 10px; }
+  body.dp-vert .dp-chev { transform: rotate(-90deg); } /* 左中展开：箭头朝左（收向屏幕左边） */
+  body.dp-vert.dp-folded .dp-chev { transform: rotate(90deg); } /* 左中折叠：箭头朝右（展开） */
+  body.dp-vert.dp-side-r .dp-chev { transform: rotate(90deg); }
+  body.dp-vert.dp-side-r.dp-folded .dp-chev { transform: rotate(-90deg); }
+
+  /* ---------- 极速模式（body.fx-fast）：常驻层彻底静止 ----------
+     主界面关掉、程序在后台跑的时候，这一层是唯一还在屏幕上的东西：
+     任何过渡/入场动画都等于在 4K 透明窗上反复重合成。极速档下全部关掉，
+     Dock 只在状态真正变化时换一帧静态画面 */
+  body.fx-fast .dp-dock,
+  body.fx-fast .dp-apps,
+  body.fx-fast .dp-item,
+  body.fx-fast .dp-ico,
+  body.fx-fast .dp-fold,
+  body.fx-fast .dp-chev,
+  body.fx-fast .dp-win,
+  body.fx-fast .dp-min { transition: none !important; }
+  body.fx-fast .dp-win,
+  body.fx-fast .dp-dock { animation: none !important; }
+</style>
+</head>
+<body>
+  <div class="dp-dock">
+    <div class="dp-apps" id="dpApps"></div>
+    <!-- 最小化窗口缩略图（macOS Dock 风格，追加在应用图标右侧/下方） -->
+    <div class="dp-min" id="dpMin"></div>
+    <button class="dp-fold" id="dpFold" type="button" title="缩小 / 展开">
+      <img class="dp-chev" src="img/icon/svg/ic_public_arrow_up_0.svg" alt="" draggable="false">
+    </button>
+  </div>
+<script>
+  (function () {
+    var body = document.body;
+    function act(a) {
+      if (window.electronAPI && window.electronAPI.deskAct) { window.electronAPI.deskAct(a); }
+    }
+    /* Dock 不做任何悬停放大/波浪动画（已按用户要求整体删除）：
+       放大要按「会溢出到胶囊外」的更大矩形做命中判定，等于抢走桌面点击；
+       现在只留「按下缩小变暗」的按压反馈，窗口只按胶囊本体判定穿透 */
+    var dockEl = document.querySelector('.dp-dock');
+    var appsEl = document.getElementById('dpApps');
+    var minEl = document.getElementById('dpMin');
+    var winList = [];      /* 当前最小化窗口 */
+    var hoverWin = null;   /* 正在悬停的缩略图按钮 */
+    var prevWinIds = null; /* 上一轮缩略图 hwnd 集合：用来判断谁是新最小化进来的 */
+    /* 触屏（含带触摸屏的混合设备）：手指没有真正的悬停态，所以
+       1) 不做悬停放大（本来也已整体删除）；
+       2) 桌面层窗保持可点击，不做点击穿透（穿透窗收不到触摸，会表现为要点两次）；
+       3) 窗口收缩到胶囊本体（实测尺寸上报主进程），空白区域仍能点到桌面；
+       4) 改用「按下缩小 + 压暗」的物理按压反馈。 */
+    var touchMode = (function () {
+      try { return (navigator.maxTouchPoints || 0) > 0 || window.matchMedia('(pointer: coarse)').matches; }
+      catch (e) { return false; }
+    })();
+    /* 触屏：把胶囊实测尺寸上报主进程，窗口收缩到胶囊 + 贴边间隙 + 阴影余量。
+       用「节流 + 尾随」而不是纯防抖，折叠/展开动画期间窗口能跟着胶囊一起收放 */
+    var dockSizeTimer = 0;
+    var dockSizeKey = '';
+    var dockSizeAt = 0;
+    function measureDockSize() {
+      if (!touchMode || !window.electronAPI || !electronAPI.deskDockSize) { return; }
+      if (!appsEl.children.length) { return; } /* 图标还没渲染：等 render() 里再上报，避免窗口先缩成一条 */
+      var r = dockEl.getBoundingClientRect();
+      if (!r || !r.width || !r.height) { return; }
+      var vert = lookPos === 'ml' || lookPos === 'mr';
+      var midSide = lookPos.charAt(1) === 'c'; /* tc / bc：另一轴居中 */
+      var SLACK = 18; /* 阴影 / 缩略图入场动画的可见余量 */
+      var W, H;
+      if (vert) {
+        W = r.width + lookOff + SLACK;
+        H = r.height + SLACK * 2;
+      } else {
+        W = r.width + (midSide ? lookOff * 2 : lookOff + SLACK);
+        H = r.height + lookOff + SLACK;
+      }
+      W = Math.round(W); H = Math.round(H);
+      if (W + 'x' + H === dockSizeKey) { return; }
+      dockSizeKey = W + 'x' + H;
+      electronAPI.deskDockSize({ w: W, h: H });
+    }
+    function reportDockSize() {
+      if (!touchMode || dockSizeTimer) { return; }
+      var wait = 60 - (Date.now() - dockSizeAt);
+      if (wait <= 0) {
+        dockSizeAt = Date.now();
+        measureDockSize();
+      } else {
+        dockSizeTimer = setTimeout(function () {
+          dockSizeTimer = 0;
+          dockSizeAt = Date.now();
+          measureDockSize();
+        }, wait);
+      }
+    }
+    function enableTouchLayout() {
+      body.classList.add('dp-touch');
+      if (!window.__dpSizeObserved && typeof ResizeObserver !== 'undefined') {
+        window.__dpSizeObserved = true;
+        new ResizeObserver(reportDockSize).observe(dockEl);
+      }
+    }
+    /* 按压反馈：鼠标 / 触摸 / 触控笔统一走「按下缩小压暗，抬起或取消即恢复」 */
+    var pressEl = null;
+    function pressOn(el) {
+      if (!el) { return; }
+      if (pressEl && pressEl !== el) { pressEl.classList.remove('dp-press'); }
+      pressEl = el;
+      el.classList.add('dp-press');
+    }
+    function pressOff() {
+      if (!pressEl) { return; }
+      pressEl.classList.remove('dp-press');
+      pressEl = null;
+    }
+    /* 进入触屏模式：通知主进程让窗口常驻可点击并收缩到胶囊本体 */
+    function enterTouchMode() {
+      if (touchMode) { return; }
+      touchMode = true;
+      applyTouchToMain();
+      enableTouchLayout();
+      dpSetThrough(false);
+    }
+    /* 通知主进程常驻可点击；窗口 ready-to-show 时主进程会重设穿透，故再断言一次 */
+    function applyTouchToMain() {
+      if (window.electronAPI && electronAPI.deskTouchMode) { electronAPI.deskTouchMode(true); }
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') { enterTouchMode(); }
+      pressOn(e.target && e.target.closest ? e.target.closest('.dp-item, .dp-win') : null);
+    }, true);
+    document.addEventListener('pointerup', pressOff);
+    document.addEventListener('pointercancel', pressOff);
+    if (touchMode) {
+      applyTouchToMain();
+      setTimeout(applyTouchToMain, 1200);
+      enableTouchLayout();
+    }
+    var through = null; /* 当前是否处于点击穿透态 */
+    function dpSetThrough(v) {
+      if (v === through) { return; }
+      through = v;
+      if (window.electronAPI && window.electronAPI.deskMouseThrough) { window.electronAPI.deskMouseThrough(v); }
+    }
+    /* 鼠标移动按帧合并 + 坐标去重：pointermove 与 mousemove 会重复派发同一位置，
+       逐个处理会让 elementFromPoint（强制布局回算）翻倍 */
+    var tickRaf = 0;
+    var tickPt = null;
+    var tickTarget = null;
+    var tickKeyLast = '';
+    function dpTickHandle(x, y, target) {
+      /* 最小化窗口缩略图：悬停显示大预览，移开收起 */
+      var winEl = (target && target.closest) ? target.closest('.dp-win') : null;
+      if (winEl) { showWinPreview(winEl); } else { hideWinPreview(); }
+      /* 透明窗整块矩形会吞掉桌面点击（Windows 行为）：仅当鼠标在胶囊上才接管，
+         空白全部直通桌面。穿透 forward 态下事件照常派发，据此检测回穿
+         触屏没有悬停探测：窗口必须常驻可点击，否则第一次触摸会被穿透到桌面 */
+      var el = document.elementFromPoint(x, y);
+      var overDock = !!(el && el.closest('.dp-dock'));
+      if (touchMode) { dpSetThrough(false); } else { dpSetThrough(!overDock); }
+    }
+    function dpTick(e) {
+      tickPt = { x: e.clientX, y: e.clientY };
+      tickTarget = e.target;
+      if (tickRaf) { return; }
+      tickRaf = requestAnimationFrame(function () {
+        tickRaf = 0;
+        if (!tickPt) { return; }
+        var key = Math.round(tickPt.x) + ':' + Math.round(tickPt.y);
+        if (key === tickKeyLast) { return; }
+        tickKeyLast = key;
+        dpTickHandle(tickPt.x, tickPt.y, tickTarget);
+      });
+    }
+    window.addEventListener('pointermove', dpTick);
+    window.addEventListener('mousemove', dpTick); /* forward 态兜底：合成鼠标事件 */
+    /* 挂进 Progman 后子窗收不到 forward 鼠标移动：用主进程转发的窗口内坐标复刻同一套判断 */
+    if (window.electronAPI && window.electronAPI.onLayerPointer) {
+      window.electronAPI.onLayerPointer(function (p) {
+        if (!p) { tickPt = null; tickKeyLast = ''; dpTickHandle(-1, -1, null); return; }
+        var key = Math.round(p.x) + ':' + Math.round(p.y);
+        if (key === tickKeyLast) { return; } /* 光标没动：不再重复算命中 */
+        tickKeyLast = key;
+        dpTickHandle(p.x, p.y, document.elementFromPoint(p.x, p.y));
+      });
+    }
+    document.addEventListener('mouseleave', function () {
+      pressOff();
+      hideWinPreview();
+      if (!touchMode) { dpSetThrough(true); } /* 鼠标移出窗口：恢复穿透（触屏保持可点击） */
+    });
+    /* 失焦 / 页面隐藏（被主界面或第三方应用盖住）时兜底复位按压态 */
+    window.addEventListener('blur', function () { pressOff(); hideWinPreview(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { pressOff(); }
+    });
+    /* 图标按「图标管理」配置渲染（顺序数组，时钟恒首且不可删）；无配置=全默认五图标。
+       设置页改动经主进程转发 desk-icons 实时重绘 */
+    var META = {
+      clock: { cls: 'dp-t-clock', svg: 'ic_public_clock_filled.svg', title: '时钟', act: 'clock' },
+      hw:    { cls: 'dp-t-hw',    svg: 'ic_public_notes_filled.svg',  title: '作业', act: 'hw' },
+      edit:  { cls: 'dp-t-edit',  svg: 'ic_public_edit_filled.svg',   title: '编辑作业', act: 'hwedit' },
+      file:  { cls: 'dp-t-file',  svg: 'img/icon/dock-file.svg',      title: '文件管理', act: 'file' },
+      task:  { cls: 'dp-t-task',  svg: 'ic_public_app_filled.svg',    title: '启动台', act: 'task' }
+    };
+    function render(list) {
+      var apps = document.getElementById('dpApps');
+      apps.textContent = '';
+      var ids = (list && list.length) ? list : ['clock', 'hw', 'edit', 'file', 'task'];
+      ids.forEach(function (id) {
+        var m = META[id];
+        if (!m) { return; }
+        var b = document.createElement('button');
+        b.className = 'dp-item';
+        b.type = 'button';
+        b.title = m.title;
+        var s = document.createElement('span');
+        s.className = 'dp-ico ' + m.cls;
+        var im = document.createElement('img');
+        im.src = m.svg.indexOf('/') >= 0 ? m.svg : 'img/icon/svg/' + m.svg;
+        im.alt = m.title;
+        im.draggable = false;
+        s.appendChild(im);
+        b.appendChild(s);
+        b.addEventListener('click', function () {
+          /* 跳转前恢复穿透：窗口被第三方应用/主界面覆盖期间不再拦截桌面点击（触屏保持可点击） */
+          if (!touchMode) { dpSetThrough(true); }
+          /* 文件管理=打开 Windows 此电脑（与主界面 Dock 同款动作）；多任务=唤出启动台（上滑菜单），
+             其余（时钟/作业/编辑作业）走 deskpad-act 唤回主界面 */
+          if (m.act === 'file') {
+            if (window.electronAPI && electronAPI.openExplorer) { electronAPI.openExplorer(); }
+          } else { act(m.act); }
+        });
+        apps.appendChild(b);
+      });
+      reportDockSize(); /* 触屏：图标表变了，窗口跟着胶囊尺寸走 */
+    }
+    /* ---- 最小化窗口缩略图 / 悬停大预览 ---- */
+    function showWinPreview(btn) {
+      if (hoverWin === btn) { return; }
+      hideWinPreview();
+      hoverWin = btn;
+      var r = btn.getBoundingClientRect();
+      if (window.electronAPI && electronAPI.dockPreviewShow) {
+        electronAPI.dockPreviewShow({
+          hwnd: Number(btn.getAttribute('data-hwnd')),
+          rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+          vw: innerWidth, vh: innerHeight
+        });
+      }
+    }
+    function hideWinPreview() {
+      if (!hoverWin) { return; }
+      hoverWin = null;
+      if (window.electronAPI && electronAPI.dockPreviewHide) { electronAPI.dockPreviewHide(); }
+    }
+    function revealWin(hwnd) {
+      var el = minEl.querySelector('.dp-win[data-hwnd="' + String(hwnd) + '"]');
+      if (!el || !el.classList.contains('dp-win-await')) { return; }
+      el.classList.remove('dp-win-await');
+      el.classList.add('dp-win-land');
+      el.addEventListener('animationend', function () { el.classList.remove('dp-win-land'); });
+    }
+    function renderWins(list) {
+      winList = Array.isArray(list) ? list : [];
+      var nextIds = {};
+      var anyNew = false;
+      minEl.textContent = '';
+      minEl.classList.toggle('has-win', winList.length > 0);
+      winList.forEach(function (w) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dp-win';
+        b.setAttribute('data-hwnd', String(w.hwnd));
+        b.setAttribute('aria-label', w.title || w.app || '最小化窗口');
+        nextIds[String(w.hwnd)] = true;
+        var isNew = !!(prevWinIds && !prevWinIds[String(w.hwnd)]);
+        /* 新最小化：有全屏飞入过场时先隐藏，等截图飞到位再淡入；没有过场则播放轻微 3D 落入 */
+        if (isNew) {
+          anyNew = true;
+          if (w.pendingAnim) {
+            b.classList.add('dp-win-await');
+            setTimeout(function () { revealWin(w.hwnd); }, 1600); /* 主进程异常兜底 */
+          } else {
+            b.classList.add('dp-win-enter');
+            b.addEventListener('animationend', function () { b.classList.remove('dp-win-enter'); });
+          }
+        }
+        if (w.thumb) {
+          var im = document.createElement('img');
+          im.className = 'dp-win-shot';
+          im.src = 'data:image/png;base64,' + w.thumb;
+          im.alt = ''; im.draggable = false;
+          b.appendChild(im);
+        } else {
+          var fb = document.createElement('span');
+          fb.className = 'dp-win-fallback';
+          if (w.icon) {
+            var fi = document.createElement('img');
+            fi.src = 'data:image/png;base64,' + w.icon;
+            fi.alt = ''; fi.draggable = false;
+            fb.appendChild(fi);
+          }
+          b.appendChild(fb);
+        }
+        if (w.icon) {
+          var badge = document.createElement('span');
+          badge.className = 'dp-win-badge';
+          var bi = document.createElement('img');
+          bi.src = 'data:image/png;base64,' + w.icon;
+          bi.alt = ''; bi.draggable = false;
+          badge.appendChild(bi);
+          b.appendChild(badge);
+        }
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          hideWinPreview();
+          /* 乐观更新：点击后立刻从 Dock 移除（窗口恢复约 100ms，列表刷新最多 1.2s，
+             若等 watcher 回来 Dock 会显得慢半拍；恢复失败下个快照会把它加回来） */
+          winList = winList.filter(function (x) { return String(x.hwnd) !== String(w.hwnd); });
+          b.remove();
+          minEl.classList.toggle('has-win', winList.length > 0);
+          if (window.electronAPI && electronAPI.dockWinCount) {
+            electronAPI.dockWinCount(body.classList.contains('dp-folded') ? 0 : winList.length);
+          }
+          if (window.electronAPI && electronAPI.deskWinRestore) { electronAPI.deskWinRestore(w.hwnd); }
+        });
+        minEl.appendChild(b);
+        if (isNew && w.pendingAnim) {
+          /* 等 Dock 窗口按新数量扩宽、缩略图重新排完再量落点；
+             否则量到的是扩宽前的位置，飞入动画会落在旁边 */
+          setTimeout(function () {
+            if (!b.isConnected) { return; }
+            var r = b.getBoundingClientRect();
+            if (window.electronAPI && electronAPI.dockWinAnchor) {
+              electronAPI.dockWinAnchor({
+                hwnd: w.hwnd,
+                rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+                vw: innerWidth, vh: innerHeight
+              });
+            }
+          }, 90);
+        }
+      });
+      if (anyNew) {
+        dockEl.classList.remove('dp-arrive');
+        void dockEl.offsetWidth;
+        dockEl.classList.add('dp-arrive');
+        setTimeout(function () { dockEl.classList.remove('dp-arrive'); }, 520);
+      }
+      prevWinIds = nextIds;
+      if (window.electronAPI && electronAPI.dockWinCount) {
+        electronAPI.dockWinCount(body.classList.contains('dp-folded') ? 0 : winList.length);
+      }
+      if (hoverWin && !minEl.contains(hoverWin)) { hideWinPreview(); }
+      reportDockSize(); /* 触屏：缩略图增减会改变胶囊宽度，窗口跟随 */
+    }
+    if (window.electronAPI && electronAPI.dockWindowsGet) {
+      electronAPI.dockWindowsGet().then(renderWins, function () {});
+    }
+    if (window.electronAPI && electronAPI.onMinimizedWindows) {
+      electronAPI.onMinimizedWindows(renderWins);
+    }
+    if (window.electronAPI && electronAPI.onDockWinReveal) {
+      electronAPI.onDockWinReveal(revealWin);
+    }
+    if (window.electronAPI && electronAPI.deskGetIcons) {
+      electronAPI.deskGetIcons().then(render, function () { render(null); });
+      electronAPI.onDeskConfig(render);
+    }
+    /* 地位：代替任务栏时隐藏右侧白色缩小圆钮，并强制保持展开 */
+    function applyMode(m) {
+      var replace = m === 'replace';
+      body.classList.toggle('dp-replace', replace);
+      if (replace) { body.classList.remove('dp-folded'); }
+      if (window.electronAPI && electronAPI.dockWinCount) {
+        electronAPI.dockWinCount(body.classList.contains('dp-folded') ? 0 : winList.length);
+      }
+    }
+    if (window.electronAPI && electronAPI.deskGetMode) {
+      electronAPI.deskGetMode().then(applyMode, function () {});
+    }
+    if (window.electronAPI && electronAPI.onDeskMode) {
+      electronAPI.onDeskMode(applyMode);
+    }
+    /* 渲染模式：极速档下这一层不做过渡/入场动画（后台运行时画面保持静止） */
+    function applyFx(m) { body.classList.toggle('fx-fast', m === 'fast'); }
+    if (window.electronAPI && electronAPI.fxGetMode) { electronAPI.fxGetMode().then(applyFx, function () {}); }
+    if (window.electronAPI && electronAPI.onFxMode) { electronAPI.onFxMode(applyFx); }
+    /* 外观：停在屏幕两侧（左中/右中）自动转竖向排列；启动自取 + 变更事件实时应用。
+       毛玻璃与悬停放大都已按用户要求删除，Dock 恒为半透明胶囊 */
+    var lookPos = 'bc', lookOff = 20;
+    function applyLook(l) {
+      var pos = (l && l.pos) || 'bc';
+      var off = (l && typeof l.offset === 'number') ? l.offset : 0;
+      lookPos = pos; lookOff = 20 + off;
+      body.style.setProperty('--dp-off', (20 + off) + 'px');
+      body.classList.toggle('dp-vert', pos === 'ml' || pos === 'mr');
+      body.classList.toggle('dp-side-r', pos === 'mr');
+      body.classList.toggle('dp-at-top', pos === 'tl' || pos === 'tc' || pos === 'tr');
+      body.classList.toggle('dp-at-l', pos === 'tl' || pos === 'ml' || pos === 'bl');
+      body.classList.toggle('dp-at-r', pos === 'tr' || pos === 'mr' || pos === 'br');
+      reportDockSize(); /* 触屏：贴边间隙 / 排布方向变了，重新上报胶囊尺寸 */
+    }
+    if (window.electronAPI && electronAPI.deskGetLook) {
+      electronAPI.deskGetLook().then(applyLook, function () {});
+    }
+    if (window.electronAPI && electronAPI.onDeskLook) {
+      electronAPI.onDeskLook(applyLook);
+    }
+    /* 收缩钮：点击在展开 Dock / 小胶囊两态间切换，箭头随之翻转 */
+    document.getElementById('dpFold').addEventListener('click', function () {
+      hideWinPreview();
+      body.classList.toggle('dp-folded');
+      if (window.electronAPI && electronAPI.dockWinCount) {
+        electronAPI.dockWinCount(body.classList.contains('dp-folded') ? 0 : winList.length);
+      }
+    });
+  })();
+</script>
+</body>
+</html>
